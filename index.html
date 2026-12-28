@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>数学小岛 · 彩虹补给船</title>
+<style>
+:root{
+  --cream:#fffaf0; --paper:#fffdf8; --ink:#2c3e50; --muted:#708496;
+  --sky:#c9eeff; --sea:#4fc3d8; --coral:#ff7a59; --gold:#ffc93c;
+  --mint:#43c98e; --violet:#8b7bf0; --blue:#4aa8e8; --line:#e5dcc8;
+  --shadow:0 10px 0 rgba(44,62,80,.10), 0 18px 34px rgba(44,62,80,.12);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden}
+body{
+  font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC","Hiragino Sans GB",sans-serif;
+  color:var(--ink); background:linear-gradient(180deg,#c9eeff 0%,#e8f8ff 48%,#9be2e8 100%);
+  user-select:none;
+}
+button{font-family:inherit;cursor:pointer;border:none;outline:none}
+button:focus-visible{box-shadow:0 0 0 4px #ffd166}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden}
+.screen.active{display:flex}
+canvas{display:block}
+.bg-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+
+/* ---------- shared UI ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:12px 22px;border-radius:18px;font-weight:800;font-size:17px;
+  background:var(--paper);color:var(--ink);border:3px solid var(--ink);
+  box-shadow:0 5px 0 var(--ink);transition:transform .08s,box-shadow .08s;
+}
+.btn:hover{transform:translateY(-2px);box-shadow:0 7px 0 var(--ink)}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+.btn.primary{background:var(--coral);color:#fff}
+.btn.gold{background:var(--gold);color:#4a3410}
+.btn.mint{background:var(--mint);color:#fff}
+.btn.blue{background:var(--blue);color:#fff}
+.btn.small{padding:8px 14px;font-size:14px;border-radius:14px;box-shadow:0 4px 0 var(--ink)}
+.btn.icon-btn{padding:8px 12px;font-size:15px;border-radius:14px}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:0 4px 0 var(--ink)}
+.pill{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:999px;
+  background:var(--paper);border:2px solid var(--ink);font-weight:800;font-size:14px;
+  box-shadow:0 3px 0 rgba(44,62,80,.18);
+}
+.card{
+  background:var(--paper);border:3px solid var(--ink);border-radius:26px;
+  box-shadow:var(--shadow);
+}
+.stars-row{display:inline-flex;gap:3px;align-items:center}
+.star{font-size:20px;line-height:1;color:#d9d5c8;text-shadow:0 1px 0 #b7b0a0}
+.star.on{color:var(--gold);text-shadow:0 2px 0 #d89216}
+.chip{display:inline-block;padding:4px 11px;border-radius:999px;font-size:13px;font-weight:800;background:#eef5ff;color:#35679a;border:2px solid #c9dff5}
+
+/* ---------- home ---------- */
+#screen-home{align-items:center;justify-content:center;padding:18px}
+.home-wrap{position:relative;z-index:1;width:min(760px,96vw);text-align:center}
+.home-badge{display:inline-block;background:var(--gold);border:3px solid var(--ink);border-radius:999px;padding:5px 18px;font-weight:900;font-size:15px;box-shadow:0 4px 0 var(--ink);margin-bottom:10px}
+.home-title{
+  font-size:clamp(38px,7vw,66px);font-weight:900;letter-spacing:2px;margin:0;color:#fff;
+  text-shadow:0 4px 0 var(--ink), 0 8px 0 rgba(44,62,80,.28), 3px 3px 0 var(--ink), -3px 3px 0 var(--ink), 3px -3px 0 var(--ink), -3px -3px 0 var(--ink);
+}
+.home-sub{font-size:clamp(15px,2.4vw,19px);font-weight:800;color:#fff;margin:14px 0 22px;text-shadow:0 2px 4px rgba(44,62,80,.45)}
+.home-card{padding:20px 26px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.home-card .mascot-line{display:flex;align-items:center;gap:12px;text-align:left;font-weight:700;font-size:16px;line-height:1.5}
+.home-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.home-actions .btn{font-size:19px;padding:14px 28px}
+.home-footer{margin-top:14px;font-size:13px;font-weight:700;color:#2b556b;text-shadow:0 1px 0 #fff}
+
+/* ---------- top bar ---------- */
+.topbar{
+  position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px 20px;background:rgba(255,250,240,.94);border-bottom:3px solid var(--ink);
+  flex-wrap:wrap;
+}
+.topbar-left,.topbar-right{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.brand{font-size:20px;font-weight:900;letter-spacing:1px;display:flex;align-items:center;gap:8px}
+.brand-dot{width:28px;height:28px;border-radius:50%;background:var(--coral);border:3px solid var(--ink);display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:15px}
+
+/* ---------- map ---------- */
+#screen-map .map-body{position:relative;z-index:1;flex:1;overflow:auto;padding:16px 20px 28px}
+.map-header{text-align:center;margin:0 auto 12px;max-width:900px}
+.map-header h2{margin:0 0 4px;font-size:28px;font-weight:900}
+.map-header p{margin:0;color:var(--muted);font-weight:700;font-size:15px}
+.island-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:16px;max-width:1120px;margin:0 auto}
+.island-card{
+  background:var(--paper);border:3px solid var(--ink);border-radius:24px;padding:16px;
+  box-shadow:0 8px 0 rgba(44,62,80,.18);text-align:center;transition:transform .12s;
+  display:flex;flex-direction:column;align-items:center;gap:8px;position:relative;
+}
+.island-card:not(.locked):hover{transform:translateY(-5px)}
+.island-card.locked{filter:grayscale(.72);opacity:.72;cursor:not-allowed}
+.island-card .island-icon{width:82px;height:82px}
+.island-card h3{margin:2px 0 0;font-size:20px;font-weight:900}
+.island-card .desc{font-size:13px;color:var(--muted);font-weight:700;line-height:1.45;min-height:36px}
+.island-card .tag{position:absolute;top:10px;left:10px;font-size:12px;font-weight:900;background:var(--gold);border:2px solid var(--ink);border-radius:999px;padding:2px 9px}
+.island-card .q-count{font-size:12px;color:var(--muted);font-weight:700}
+.map-total{text-align:center;margin:18px auto 0;font-weight:900;font-size:16px}
+
+/* ---------- play ---------- */
+#screen-play .play-body{position:relative;z-index:1;flex:1;min-height:0;overflow:auto;padding:14px 18px 18px}
+.progress-track{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.prog-dot{width:22px;height:22px;border-radius:50%;background:#e8e2d4;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900}
+.prog-dot.done{background:var(--mint);color:#fff}
+.prog-dot.current{background:var(--gold);transform:scale(1.16)}
+.play-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,.85fr);gap:16px;max-width:1180px;margin:0 auto;align-items:start}
+.left-col,.right-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.scene-card{padding:10px;position:relative;overflow:hidden}
+#sceneCanvas{width:100%;height:250px;border-radius:18px;background:#dff4ff}
+.question-card{padding:14px 20px;min-height:96px;display:flex;flex-direction:column;justify-content:center;position:relative}
+.q-meta{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.q-text{font-size:clamp(20px,2.6vw,28px);font-weight:900;line-height:1.5;margin:0;word-break:break-word}
+.q-text .math{font-family:"Cambria Math","Times New Roman",serif;letter-spacing:1px;color:#1f5f99}
+.feedback-card{padding:12px 16px;display:none;font-weight:800;font-size:15px;line-height:1.6}
+.feedback-card.show{display:block}
+.feedback-card.ok{background:#e5fbf1;border-color:#229b6b}
+.feedback-card.err{background:#fff2e6;border-color:#e07a3d}
+.feedback-card .fb-title{font-size:17px;font-weight:900;margin-bottom:4px}
+.hint-list{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.hint-list li{background:#fff;border:2px dashed #d9cba8;border-radius:12px;padding:7px 10px;font-size:14px;font-weight:700}
+.diagram-wrap{display:none;padding:10px}
+.diagram-wrap.show{display:block}
+#diagramCanvas{width:100%;height:170px;border-radius:16px;background:#fffdf5}
+
+.answer-card{padding:16px;display:flex;flex-direction:column;gap:12px}
+.answer-head{display:flex;align-items:center;justify-content:space-between;font-weight:900;font-size:16px}
+.answer-boxes{display:flex;align-items:center;justify-content:center;gap:10px;min-height:96px;flex-wrap:wrap}
+.ans-box{
+  min-width:150px;height:74px;border:3px solid var(--ink);border-radius:18px;background:#fff;
+  font-size:34px;font-weight:900;display:flex;align-items:center;justify-content:center;
+  padding:0 12px;cursor:pointer;box-shadow:inset 0 -4px 0 #f0e9da;
+}
+.ans-box.active{border-color:var(--coral);box-shadow:0 0 0 4px rgba(255,122,89,.22), inset 0 -4px 0 #ffe7de}
+.ans-box.placeholder{color:#c4bdb0}
+.ans-unit{font-weight:900;font-size:18px;color:var(--muted)}
+.frac-wrap{display:flex;flex-direction:column;align-items:center;gap:2px}
+.frac-line{width:110px;height:3px;background:var(--ink);border-radius:2px}
+.frac-wrap .ans-box{min-width:110px;height:52px;font-size:28px}
+.keypad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.key{
+  height:50px;border-radius:14px;border:2.5px solid var(--ink);background:#fff;
+  font-size:22px;font-weight:900;box-shadow:0 4px 0 var(--ink);transition:transform .06s,box-shadow .06s;
+}
+.key:hover{background:#fff6e2}
+.key:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.key.fn{background:#e8f1ff;font-size:17px}
+.key.dot{background:#fff3d6}
+.key.submit{grid-column:span 2;background:var(--mint);color:#fff;font-size:20px}
+.key.clear{background:#ffe6dd}
+.play-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.play-actions .btn{flex:1;min-width:110px}
+
+/* ---------- complete ---------- */
+#screen-complete{align-items:center;justify-content:center;padding:18px}
+.complete-card{position:relative;z-index:1;width:min(600px,96vw);padding:24px 28px;text-align:center}
+#completeCanvas{width:100%;height:190px;border-radius:18px;margin-bottom:14px;background:#dff4ff}
+.complete-card h2{margin:0 0 6px;font-size:32px;font-weight:900}
+.complete-stars{font-size:44px;letter-spacing:6px;margin:8px 0}
+.stat-row{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:12px 0 18px}
+.stat{padding:9px 15px;border-radius:14px;background:#f0f7ff;border:2px solid #c9dff5;font-weight:900;font-size:15px}
+
+/* ---------- mistakes ---------- */
+#screen-mistakes .mistakes-body{position:relative;z-index:1;flex:1;overflow:auto;padding:16px 20px 28px}
+.mistakes-list{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.mistake-item{padding:14px 18px;font-weight:700;line-height:1.6}
+.mistake-item .m-q{font-size:17px;font-weight:900;margin-bottom:4px}
+.mistake-item .m-a{color:#1f8f63}
+.mistake-item .m-s{color:var(--muted);font-size:14px}
+.empty-state{text-align:center;padding:50px 20px;font-weight:800;color:var(--muted);font-size:18px}
+
+/* ---------- modal ---------- */
+.modal{position:fixed;inset:0;background:rgba(30,45,60,.48);z-index:20;display:none;align-items:center;justify-content:center;padding:16px}
+.modal.show{display:flex}
+.modal-card{width:min(520px,96vw);padding:22px 26px;max-height:88vh;overflow:auto}
+.modal-card h2{margin:0 0 12px;font-size:24px;font-weight:900}
+.modal-card p, .modal-card li{font-size:15px;line-height:1.7;font-weight:700}
+.modal-card ul{padding-left:20px}
+.setting-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:2px dashed var(--line);font-weight:800}
+
+@media (max-width:900px){
+  .play-grid{grid-template-columns:1fr}
+  #sceneCanvas{height:200px}
+  .topbar{padding:9px 12px}
+  .brand{font-size:17px}
+  .home-card{justify-content:center;text-align:center}
+}
+@media (max-width:520px){
+  .key{height:46px}
+  .ans-box{min-width:120px;height:64px;font-size:28px}
+  .btn.small{padding:6px 10px;font-size:13px}
+  .topbar-right .btn{padding:6px 10px;font-size:13px}
+  #sceneCanvas{height:175px}
+}
+</style>
+</head>
+<body>
+
+<!-- ==================== HOME ==================== -->
+<section id="screen-home" class="screen active">
+  <canvas id="homeCanvas" class="bg-canvas"></canvas>
+  <div class="home-wrap">
+    <div class="home-badge">四 · 五年级中文数学冒险</div>
+    <h1 class="home-title">数学小岛</h1>
+    <p class="home-sub">驾驶彩虹补给船，用数学点亮五座小岛！</p>
+    <div class="card home-card">
+      <div class="mascot-line">
+        <span style="font-size:34px">🦊</span>
+        <span id="homeGreeting">嗨！我是小算狐。<br>每答对一题，补给船就前进一格，还能收集星星哦～</span>
+      </div>
+      <div class="pill">⭐ 已收集 <span id="homeStars">0</span> / 15 颗星</div>
+    </div>
+    <div class="home-actions">
+      <button class="btn primary" id="btnStart">🚀 开始冒险</button>
+      <button class="btn gold" id="btnMap">🗺️ 关卡地图</button>
+      <button class="btn blue" id="btnMistakes">📕 错题本 <span id="homeMistakeCount"></span></button>
+      <button class="btn" id="btnHelp">⚙️ 设置与说明</button>
+    </div>
+    <div class="home-footer"><span style="background:rgba(255,250,240,.9);border:2px solid #2c3e50;border-radius:999px;padding:5px 16px;display:inline-block">无需联网 · 进度自动保存在本机浏览器 · 没有倒计时，慢慢想也没关系</span></div>
+  </div>
+</section>
+
+<!-- ==================== MAP ==================== -->
+<section id="screen-map" class="screen">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="btn small" id="mapBack">← 首页</button>
+      <div class="brand"><span class="brand-dot">🦊</span>关卡地图</div>
+    </div>
+    <div class="topbar-right">
+      <span class="pill">⭐ 总星星 <span id="mapStars">0</span> / 15</span>
+      <button class="btn small" id="btnMistakes2">📕 错题本</button>
+      <button class="btn small icon-btn" id="soundBtn2" title="音效开关">🔊</button>
+    </div>
+  </header>
+  <div class="map-body">
+    <div class="map-header">
+      <h2>选择一座小岛出发</h2>
+      <p>完成当前小岛的全部 8 道题，就能解锁下一座小岛 · 答对越多，星星越亮</p>
+    </div>
+    <div class="island-grid" id="islandGrid"></div>
+    <div class="map-total" id="mapTotalText"></div>
+  </div>
+</section>
+
+<!-- ==================== PLAY ==================== -->
+<section id="screen-play" class="screen">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="btn small" id="playBack">← 地图</button>
+      <div class="brand"><span class="brand-dot">🦊</span><span id="playLevelName">运算岛</span></div>
+      <span class="pill" id="comboPill" style="display:none">🔥 连击 <span id="comboNum">0</span></span>
+    </div>
+    <div class="topbar-right">
+      <div class="progress-track" id="progressTrack"></div>
+      <span class="pill">⭐ <span id="playStarCount">0</span></span>
+      <button class="btn small gold" id="btnHint"><span style="color:#b57300">●</span> 提示 <span id="hintUsed">0</span>/3</button>
+      <button class="btn small blue" id="btnDiagram"><span style="color:#fff">◆</span> 图解</button>
+      <button class="btn small icon-btn" id="soundBtn" title="音效开关">🔊</button>
+    </div>
+  </header>
+  <div class="play-body">
+    <div class="play-grid">
+      <div class="left-col">
+        <div class="card scene-card">
+          <canvas id="sceneCanvas"></canvas>
+        </div>
+        <div class="card question-card">
+          <div class="q-meta">
+            <span class="chip" id="qTypeChip">四则运算</span>
+            <span class="chip" id="qNoChip" style="background:#fff1dc;color:#9a6118;border-color:#f3d9b0">第 1 / 8 题</span>
+            <span class="chip" id="qStatusChip" style="background:#f1f1f5;color:#6b7280;border-color:#dcdce6">仔细读题</span>
+          </div>
+          <h2 class="q-text" id="qText"></h2>
+        </div>
+        <div class="card diagram-wrap" id="diagramWrap">
+          <canvas id="diagramCanvas"></canvas>
+        </div>
+        <div class="card feedback-card" id="feedbackCard">
+          <div class="fb-title" id="fbTitle"></div>
+          <div id="fbBody"></div>
+          <ul class="hint-list" id="hintList"></ul>
+          <div class="play-actions" style="margin-top:10px">
+            <button class="btn small gold" id="btnSolution" style="display:none">📖 看解析</button>
+            <button class="btn small mint" id="btnNext" style="display:none">下一题 →</button>
+          </div>
+        </div>
+      </div>
+      <div class="right-col">
+        <div class="card answer-card">
+          <div class="answer-head">
+            <span>✏️ 写下你的答案</span>
+            <span id="answerModeLabel" style="font-size:13px;color:var(--muted)">可用键盘输入</span>
+          </div>
+          <div class="answer-boxes" id="answerBoxes"></div>
+          <div class="keypad" id="keypad">
+            <button class="key" data-k="7">7</button>
+            <button class="key" data-k="8">8</button>
+            <button class="key" data-k="9">9</button>
+            <button class="key fn clear" data-k="clear">清空</button>
+            <button class="key" data-k="4">4</button>
+            <button class="key" data-k="5">5</button>
+            <button class="key" data-k="6">6</button>
+            <button class="key fn" data-k="back">退格</button>
+            <button class="key" data-k="1">1</button>
+            <button class="key" data-k="2">2</button>
+            <button class="key" data-k="3">3</button>
+            <button class="key dot" data-k=".">.</button>
+            <button class="key" data-k="0">0</button>
+            <button class="key submit" data-k="submit">✓ 确定</button>
+          </div>
+          <div class="play-actions">
+            <button class="btn small" id="btnRestartLevel">🔄 重玩本关</button>
+            <button class="btn small" id="btnHelp2">❓ 玩法说明</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== COMPLETE ==================== -->
+<section id="screen-complete" class="screen">
+  <canvas id="completeCanvas" class="bg-canvas"></canvas>
+  <div class="card complete-card">
+    <canvas id="completeArt" width="540" height="190" style="width:100%;height:190px;border-radius:18px;background:#dff4ff"></canvas>
+    <h2 id="completeTitle">太棒了，小岛亮起来了！</h2>
+    <p id="completeSub" style="margin:0;color:var(--muted);font-weight:700"></p>
+    <div class="complete-stars" id="completeStars"></div>
+    <div class="stat-row" id="completeStats"></div>
+    <div class="home-actions">
+      <button class="btn primary" id="btnNextLevel">🚀 下一座小岛</button>
+      <button class="btn mint" id="btnReplayLevel">🔄 再玩一次</button>
+      <button class="btn" id="btnCompleteMap">🗺️ 返回地图</button>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== MISTAKES ==================== -->
+<section id="screen-mistakes" class="screen">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="btn small" id="mistakesBack">← 返回</button>
+      <div class="brand"><span class="brand-dot">📕</span>我的错题本</div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn small gold" id="btnPracticeMistakes">🎯 重练错题</button>
+    </div>
+  </header>
+  <div class="mistakes-body">
+    <div class="map-header"><h2>把不会的题变成会的题</h2><p>答对后会自动从错题本移除；重练不消耗星星，只为你加油</p></div>
+    <div class="mistakes-list" id="mistakesList"></div>
+  </div>
+</section>
+
+<!-- ==================== MODAL ==================== -->
+<div class="modal" id="modal">
+  <div class="card modal-card">
+    <h2 id="modalTitle">玩法说明</h2>
+    <div id="modalBody"></div>
+    <div style="text-align:center;margin-top:16px"><button class="btn primary" id="modalClose">知道啦</button></div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ============================================================
+   1. 基础工具 / 随机数 / 分数运算
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const gcd = (a,b) => { a=Math.abs(a); b=Math.abs(b); while(b){const t=a%b; a=b; b=t;} return a||1; };
+const lcm = (a,b) => a*b/gcd(a,b);
+const simplify = (n,d) => { const g=gcd(n,d); return {n:n/g, d:d/g}; };
+const fmt = x => Number(x.toFixed(6)).toString();
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
+const seedParam = new URLSearchParams(location.search).get('seed');
+let rand = mulberry32(seedParam ? (parseInt(seedParam,10) || 2026) : (Date.now() & 0xffffffff));
+const ri = (a,b) => a + Math.floor(rand()*(b-a+1));
+const pick = arr => arr[Math.floor(rand()*arr.length)];
+function shuffle(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; }
+
+/* ============================================================
+   2. 音效（Web Audio 原创合成，无外部音频文件）
+   ============================================================ */
+let audioCtx = null;
+function tone(freq, dur, type='sine', vol=0.12, delay=0){
+  if(!save.settings.sound) return;
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended') audioCtx.resume();
+    const t0 = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type=type; osc.frequency.setValueAtTime(freq,t0);
+    gain.gain.setValueAtTime(0.0001,t0);
+    gain.gain.exponentialRampToValueAtTime(vol,t0+0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(t0); osc.stop(t0+dur+0.02);
+  }catch(e){}
+}
+const sfx = {
+  click(){tone(520,.07,'triangle',.07)},
+  ok(){tone(523,.13,'sine',.12);tone(659,.13,'sine',.12,.10);tone(784,.22,'sine',.13,.20)},
+  err(){tone(300,.16,'triangle',.10);tone(245,.22,'triangle',.09,.13)},
+  hint(){tone(660,.10,'sine',.08);tone(880,.14,'sine',.08,.09)},
+  win(){[523,659,784,1046].forEach((f,i)=>tone(f,.26,'triangle',.12,i*.13))}
+};
+
+/* ============================================================
+   3. 存档与进度
+   ============================================================ */
+const SAVE_KEY = 'math_island_save_v1';
+const defaultSave = () => ({
+  unlocked:0, stars:[0,0,0,0,0], bestCombo:0, totalSolved:0,
+  mistakes:[], settings:{sound:true}
+});
+let save = defaultSave();
+try{
+  const raw = localStorage.getItem(SAVE_KEY);
+  if(raw){ const p=JSON.parse(raw); save = Object.assign(defaultSave(), p, {settings:Object.assign({sound:true}, p.settings||{})}); }
+}catch(e){}
+function persist(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} }
+const totalStars = () => save.stars.reduce((a,b)=>a+b,0);
+const starHTML = (n,max=3) => `<span class="stars-row">${Array.from({length:max},(_,i)=>`<span class="star ${i<n?'on':''}">★</span>`).join('')}</span>`;
+
+/* ============================================================
+   4. 题目生成器（覆盖四则运算、分数、小数、应用题）
+   ============================================================ */
+const LEVELS = [
+  {name:'运算岛', desc:'加减乘除、带括号的混合运算', color:'#ff7a59', icon:'calc'},
+  {name:'分数岛', desc:'同分母与异分母加减、约分、求几分之几', color:'#8b7bf0', icon:'pie'},
+  {name:'小数岛', desc:'小数加减乘除、单位换算、购物找零', color:'#4aa8e8', icon:'coin'},
+  {name:'应用题岛', desc:'购物、行程、平均数、倍数与剩余问题', color:'#43c98e', icon:'book'},
+  {name:'彩虹岛', desc:'综合挑战：两步应用题与混合题型', color:'#ffc93c', icon:'rainbow'}
+];
+
+let qCounter = 0;
+function mk(o){
+  o.id = 'q' + (++qCounter) + '_' + Math.floor(rand()*1e6);
+  if(o.answer && o.answer.kind==='fraction'){
+    const tail = ` = ${o.answer.n}/${o.answer.d}`;
+    if(o.solution.endsWith(tail) && o.solution.slice(0,-tail.length).trim().endsWith(`${o.answer.n}/${o.answer.d}`)){
+      o.solution = o.solution.slice(0,-tail.length);
+    }
+  }
+  return o;
+}
+
+function genArith(type){
+  let prompt, answer, visual, hints, solution, chip='四则运算';
+  if(type==='add'){
+    const a=ri(15,89), b=ri(15,89); answer=a+b;
+    prompt=`${a} + ${b} = ?`;
+    visual={kind:'counters',a,b,op:'+',icon:'apple'};
+    const carry=(a%10)+(b%10)>=10;
+    hints=[`先把两个数看成「几十 + 几十」和「个位 + 个位」分别计算。`,`个位：${a%10} + ${b%10} = ${a%10+b%10}${carry?'，需要向十位进 1':''}。`,`十位：${Math.floor(a/10)} + ${Math.floor(b/10)}${carry?' + 1':''} = ${Math.floor(a/10)+Math.floor(b/10)+(carry?1:0)}，合起来是 ${answer}。`];
+    solution=`${a} + ${b} = ${answer}`;
+  }else if(type==='sub'){
+    const a=ri(60,198), b=ri(18,a-8); answer=a-b;
+    prompt=`${a} − ${b} = ?`;
+    visual={kind:'counters',a,b,op:'−',icon:'star'};
+    const borrow=(a%10)<(b%10);
+    hints=[`减法要想「从 ${a} 里拿走 ${b}，还剩多少」。可以先用 ${a} 减整十，再减个位。`,`个位：${a%10} − ${b%10}${borrow?' 不够减，向十位借 1 个十':''}。`,`按竖式逐位相减，结果是 ${answer}。`];
+    solution=`${a} − ${b} = ${answer}`;
+  }else if(type==='mul'){
+    const rows=ri(3,9), cols=ri(3,9), a=rows, b=cols; answer=a*b;
+    prompt=`${a} × ${b} = ?`;
+    visual={kind:'grid',rows,cols,op:'×'};
+    hints=[`${a} × ${b} 表示 ${a} 个 ${b} 相加，也可以看成 ${rows} 行、每行 ${cols} 个。`,`用乘法口诀：${Math.min(a,b)} × ${Math.max(a,b)}。`,`先算 ${a} × ${Math.floor(b/10)*10} 再加 ${a} × ${b%10}，结果是 ${answer}。`];
+    solution=`${a} × ${b} = ${answer}`;
+  }else if(type==='div'){
+    const b=ri(3,9), q=ri(4,19), a=b*q; answer=q;
+    prompt=`${a} ÷ ${b} = ?`;
+    visual={kind:'share',total:a,groups:b,size:q};
+    hints=[`除法是「把 ${a} 平均分成 ${b} 份，每份是多少」。`,`想一想：${b} × ( ) = ${a}？用乘法口诀倒过来找。`,`因为 ${b} × ${q} = ${a}，所以 ${a} ÷ ${b} = ${q}。`];
+    solution=`因为 ${b} × ${q} = ${a}，所以 ${a} ÷ ${b} = ${q}`;
+  }else if(type==='parenAddMul'){
+    const a=ri(3,18), b=ri(3,18), c=ri(2,6); answer=(a+b)*c;
+    prompt=`(${a} + ${b}) × ${c} = ?`;
+    visual={kind:'flow',steps:[`${a} + ${b}`,`× ${c}`],op:'混合'};
+    hints=[`有括号时，一定要先算括号里面的哦！`,`第一步：${a} + ${b} = ${a+b}。`,`第二步：${a+b} × ${c} = ${answer}。`];
+    solution=`(${a} + ${b}) × ${c} = ${a+b} × ${c} = ${answer}`;
+  }else if(type==='mulAdd'){
+    const a=ri(3,9), b=ri(3,9), c=ri(6,45); answer=a*b+c;
+    prompt=`${a} × ${b} + ${c} = ?`;
+    visual={kind:'flow',steps:[`${a} × ${b}`,`+ ${c}`],op:'混合'};
+    hints=[`没有括号时，先算乘除，后算加减。`,`第一步先算乘法：${a} × ${b} = ${a*b}。`,`第二步：${a*b} + ${c} = ${answer}。`];
+    solution=`${a} × ${b} + ${c} = ${a*b} + ${c} = ${answer}`;
+  }else if(type==='subMul'){
+    const b=ri(3,8), c=ri(3,8), a=ri(b*c+5,b*c+45); answer=a-b*c;
+    prompt=`${a} − ${b} × ${c} = ?`;
+    visual={kind:'flow',steps:[`${b} × ${c}`,`${a} − ?`],op:'混合'};
+    hints=[`先算乘法，再算减法，别从左往右直接减哦。`,`第一步：${b} × ${c} = ${b*c}。`,`第二步：${a} − ${b*c} = ${answer}。`];
+    solution=`${a} − ${b} × ${c} = ${a} − ${b*c} = ${answer}`;
+  }else{
+    const c=ri(2,7), q=ri(3,12), b=ri(c*q+2,c*q+22), a=b-c*q; answer=q;
+    prompt=`(${b} − ${a}) ÷ ${c} = ?`;
+    visual={kind:'flow',steps:[`${b} − ${a}`,`÷ ${c}`],op:'混合'};
+    hints=[`先算括号里的减法，再算除法。`,`第一步：${b} − ${a} = ${b-a}。`,`第二步：${b-a} ÷ ${c} = ${answer}。`];
+    solution=`(${b} − ${a}) ÷ ${c} = ${b-a} ÷ ${c} = ${answer}`;
+  }
+  return mk({type:'arith',chip, prompt, answer:{kind:'number',value:answer}, inputMode:'number', visual, hints, solution, qNo:0});
+}
+
+function genFraction(type){
+  let prompt, answer, visual, hints, solution, inputMode='fraction', requireSimplest=false, chip='分数';
+  if(type==='sameAdd'){
+    const d=ri(5,10), n1=ri(1,Math.floor(d/2)), n2=ri(1,d-n1);
+    const s=simplify(n1+n2,d); answer=s;
+    prompt=`${n1}/${d} + ${n2}/${d} = ?`;
+    visual={kind:'fracbars',parts:[{n:n1,d},{n:n2,d}],op:'+'};
+    hints=[`分母相同，分母不变，只把分子相加。`,`分子：${n1} + ${n2} = ${n1+n2}，先得到 ${n1+n2}/${d}。`,`再把 ${n1+n2}/${d} 约分：分子分母同除以 ${gcd(n1+n2,d)}，得 ${s.n}/${s.d}。`];
+    solution=`${n1}/${d} + ${n2}/${d} = ${n1+n2}/${d} = ${s.n}/${s.d}`;
+  }else if(type==='sameSub'){
+    const d=ri(5,12), n1=ri(3,d-1), n2=ri(1,n1-1);
+    const s=simplify(n1-n2,d); answer=s;
+    prompt=`${n1}/${d} − ${n2}/${d} = ?`;
+    visual={kind:'fracbars',parts:[{n:n1,d},{n:n2,d}],op:'−'};
+    hints=[`分母相同，分母不变，分子直接相减。`,`分子：${n1} − ${n2} = ${n1-n2}，得到 ${n1-n2}/${d}。`,`约分后是 ${s.n}/${s.d}。`];
+    solution=`${n1}/${d} − ${n2}/${d} = ${n1-n2}/${d} = ${s.n}/${s.d}`;
+  }else if(type==='diffAdd' || type==='diffSub'){
+    const pairs=[[2,3],[3,4],[2,5],[4,6],[3,6],[5,10],[2,4],[4,8],[3,9]];
+    let [d1,d2]=pick(pairs); let n1=ri(1,d1-1), n2=ri(1,d2-1);
+    if(type==='diffSub'){
+      if(n1/d1 < n2/d2){ [d1,d2]=[d2,d1]; [n1,n2]=[n2,n1]; }
+      if(n1/d1===n2/d2){ n1=d1-1; n2=1; }
+    }
+    const L=lcm(d1,d2), m1=n1*(L/d1), m2=n2*(L/d2);
+    const rawN = type==='diffAdd' ? m1+m2 : m1-m2;
+    const s=simplify(rawN,L); answer=s;
+    const op = type==='diffAdd'?'+':'−';
+    prompt=`${n1}/${d1} ${op} ${n2}/${d2} = ?`;
+    visual={kind:'fracbars',parts:[{n:n1,d:d1},{n:n2,d:d2}],op,common:L,m1,m2};
+    hints=[`分母不同，不能直接加减分子！要先通分，找 ${d1} 和 ${d2} 的最小公倍数。`,`公分母是 ${L}：${n1}/${d1} = ${m1}/${L}，${n2}/${d2} = ${m2}/${L}。`,`分子${type==='diffAdd'?'相加':'相减'}：${m1} ${op} ${m2} = ${rawN}，得 ${rawN}/${L}，约分为 ${s.n}/${s.d}。`];
+    solution=`${n1}/${d1} ${op} ${n2}/${d2} = ${m1}/${L} ${op} ${m2}/${L} = ${rawN}/${L} = ${s.n}/${s.d}`;
+  }else if(type==='ofInt'){
+    const d=pick([2,3,4,5,6,8]), k=ri(2,9), m=d*k, n=ri(1,d-1);
+    answer={kind:'number', value:m*n/d}; inputMode='number';
+    prompt=`求 ${m} 的 ${n}/${d} 是多少？`;
+    visual={kind:'fracOfInt',total:m,parts:d,shade:n};
+    hints=[`求一个数的几分之几，可以先用这个数除以分母，再乘分子。`,`先算 ${m} ÷ ${d} = ${k}（每份是多少）。`,`再算 ${k} × ${n} = ${m*n/d}。`];
+    solution=`${m} ÷ ${d} × ${n} = ${k} × ${n} = ${m*n/d}`;
+  }else if(type==='fracMulInt'){
+    const d=ri(3,9), n=ri(1,d-1), k=ri(2,6);
+    const s=simplify(n*k,d); answer=s;
+    prompt=`${n}/${d} × ${k} = ?`;
+    visual={kind:'fracbars',parts:[{n:n*k,d}],op:'×',factor:k};
+    hints=[`分数乘整数，分母不变，分子乘这个整数。`,`分子：${n} × ${k} = ${n*k}，先得 ${n*k}/${d}。`,`再约分：${n*k}/${d} = ${s.n}/${s.d}。`];
+    solution=`${n}/${d} × ${k} = ${n*k}/${d} = ${s.n}/${s.d}`;
+  }else if(type==='simplify'){
+    const g=pick([2,3,4,5,6]);
+    let n0=ri(2,7), d0=ri(3,9);
+    while(gcd(n0,d0)!==1 || n0>=d0){ n0=ri(1,7); d0=ri(3,9); }
+    const n=n0*g, d=d0*g, s=simplify(n,d); answer=s; requireSimplest=true;
+    prompt=`把 ${n}/${d} 化成最简分数：`;
+    visual={kind:'fracbars',parts:[{n,d}],op:'约分'};
+    hints=[`最简分数要求分子和分母没有除 1 以外的公因数。`,`找出 ${n} 和 ${d} 的最大公因数：${gcd(n,d)}。`,`分子分母同时除以 ${gcd(n,d)}，得到 ${s.n}/${s.d}。`];
+    solution=`${n}/${d} = ${n/gcd(n,d)}/${d/gcd(n,d)} = ${s.n}/${s.d}`;
+  }else{
+    const d=ri(4,12), n=ri(1,d-1), s=simplify(n,d); answer=s;
+    prompt=`一盒巧克力平均分成 ${d} 份，吃了 ${n} 份，吃了这盒巧克力的几分之几？`;
+    visual={kind:'fracbars',parts:[{n,d}],op:'占几分之几'};
+    hints=[`求「部分占整体的几分之几」，用 部分 ÷ 整体。`,`列式：${n} ÷ ${d} = ${n}/${d}。`,`约分后是 ${s.n}/${s.d}。`];
+    solution=`${n} ÷ ${d} = ${n}/${d} = ${s.n}/${s.d}`;
+  }
+  return mk({type:'fraction',chip, prompt, answer: answer.kind==='number' ? answer : {kind:'fraction', n:answer.n, d:answer.d}, inputMode, requireSimplest, qNo:0, visual, hints, solution});
+}
+
+function genDecimal(type){
+  let prompt, answer, visual, hints, solution, unit='', inputMode='number';
+  const r1 = x => Math.round(x*10)/10, r2 = x => Math.round(x*100)/100;
+  if(type==='add1'){
+    const a=r1(ri(12,98)/10), b=r1(ri(3,87)/10); answer=r1(a+b);
+    prompt=`${fmt(a)} + ${fmt(b)} = ?`;
+    visual={kind:'decimalGrid',a,b,op:'+'};
+    hints=[`小数加减法要把小数点对齐，再按整数加法计算。`,`十分位：${Math.round(a*10)%10} + ${Math.round(b*10)%10}，满十向个位进 1。`,`结果点上小数点，是 ${fmt(answer)}。`];
+    solution=`${fmt(a)} + ${fmt(b)} = ${fmt(answer)}`;
+  }else if(type==='sub1'){
+    const a=r1(ri(35,199)/10), b=r1(ri(4,Math.round((a-0.6)*10))/10); answer=r1(a-b);
+    prompt=`${fmt(a)} − ${fmt(b)} = ?`;
+    visual={kind:'decimalGrid',a,b,op:'−'};
+    hints=[`小数点对齐后，从十分位开始减；不够减就向个位借 1。`,`先把它想成 ${Math.round(a*10)} − ${Math.round(b*10)} 个「十分之一」。`,`差是 ${Math.round(answer*10)} 个十分之一，即 ${fmt(answer)}。`];
+    solution=`${fmt(a)} − ${fmt(b)} = ${fmt(answer)}`;
+  }else if(type==='moneyAdd'){
+    const a=r2(ri(235,985)/100), b=r2(ri(115,675)/100); answer=r2(a+b); unit='元';
+    prompt=`买文具用了 ${fmt(a)} 元，买图书用了 ${fmt(b)} 元，一共用了多少元？`;
+    visual={kind:'money',a,b,op:'+'};
+    hints=[`求「一共」，用加法：${fmt(a)} + ${fmt(b)}。`,`百分位、十分位、个位依次对齐相加。`,`一共是 ${fmt(answer)} 元。`];
+    solution=`${fmt(a)} + ${fmt(b)} = ${fmt(answer)}（元）`;
+  }else if(type==='mulInt'){
+    const a=r1(ri(5,95)/10), k=ri(2,9); answer=r2(a*k);
+    prompt=`${fmt(a)} × ${k} = ?`;
+    visual={kind:'decimalGrid',a,k,op:'×'};
+    hints=[`先按整数算：${Math.round(a*10)} × ${k} = ${Math.round(a*10)*k}。`,`${fmt(a)} 有 1 位小数，所以积也要从右往左数 1 位点小数点。`,`结果是 ${fmt(answer)}。`];
+    solution=`${fmt(a)} × ${k} = ${fmt(answer)}`;
+  }else if(type==='divInt'){
+    const q=r1(ri(4,68)/10), k=ri(2,8), a=r2(q*k); answer=q;
+    prompt=`${fmt(a)} ÷ ${k} = ?`;
+    visual={kind:'decimalGrid',a,k,op:'÷'};
+    hints=[`把 ${fmt(a)} 看成 ${Math.round(a*10)} 个十分之一来平均分。`,`${Math.round(a*10)} ÷ ${k} = ${Math.round(q*10)} 个十分之一。`,`所以商是 ${fmt(q)}。`];
+    solution=`${fmt(a)} ÷ ${k} = ${fmt(q)}`;
+  }else if(type==='unit'){
+    const kind=pick([['米','厘米',100],['元','角',10],['千克','克',1000]]);
+    const [big,small,rate]=kind, a=r1(ri(3,56)/10); answer=a*rate; unit=small;
+    prompt=`${fmt(a)} ${big} = （ ）${small}`;
+    visual={kind:'ruler',value:a,big,small,rate};
+    hints=[`1 ${big} = ${rate} ${small}，大单位换成小单位要乘进率 ${rate}。`,`列式：${fmt(a)} × ${rate}。`,`结果是 ${fmt(answer)} ${small}。`];
+    solution=`${fmt(a)} × ${rate} = ${fmt(answer)}（${small}）`;
+  }else if(type==='change'){
+    const a=r2(ri(235,985)/100), pay=Math.ceil(a/10)*10+10; answer=r2(pay-a); unit='元';
+    prompt=`一个书包 ${fmt(a)} 元，付了 ${pay} 元，应找回多少元？`;
+    visual={kind:'money',a,pay,op:'找零'};
+    hints=[`找回的钱 = 付的钱 − 商品价格。`,`列式：${pay} − ${fmt(a)}。`,`小数点对齐相减，应找回 ${fmt(answer)} 元。`];
+    solution=`${pay} − ${fmt(a)} = ${fmt(answer)}（元）`;
+  }else{
+    const y=ri(1,9), j=ri(1,9); answer=r1(y+j/10); unit='元';
+    prompt=`${y} 元 ${j} 角 = （ ）元`;
+    visual={kind:'money',yuan:y,jiao:j,op:'改写'};
+    hints=[`1 元 = 10 角，所以 ${j} 角 = ${fmt(j/10)} 元。`,`把 ${y} 元和 ${fmt(j/10)} 元合起来。`,`写作 ${fmt(answer)} 元。`];
+    solution=`${y} 元 ${j} 角 = ${fmt(answer)} 元`;
+  }
+  return mk({type:'decimal',chip:'小数',prompt,answer:{kind:'number',value:answer},inputMode,unit,qNo:0,visual,hints,solution});
+}
+
+function genWord(type){
+  let prompt, answer, visual, hints, solution, unit='', inputMode='number';
+  if(type==='shop'){
+    const p=ri(4,15), q=ri(2,8), pay=Math.ceil(p*q/10)*10+20; answer=pay-p*q; unit='元';
+    prompt=`每本故事书 ${p} 元，小算狐买了 ${q} 本，付了 ${pay} 元，应找回多少元？`;
+    visual={kind:'story',scene:'shop',p,q,pay};
+    hints=[`先算「一共花多少钱」，再算「找回多少钱」。`,`第一步：${p} × ${q} = ${p*q}（元）。`,`第二步：${pay} − ${p*q} = ${answer}（元）。`];
+    solution=`${p} × ${q} = ${p*q}（元），${pay} − ${p*q} = ${answer}（元）`;
+  }else if(type==='speed'){
+    const v=ri(8,24)*10, t=ri(3,9); answer=v*t; unit='米';
+    prompt=`小算狐骑车每分钟行 ${v} 米，骑了 ${t} 分钟，一共行了多少米？`;
+    visual={kind:'story',scene:'travel',v,t};
+    hints=[`路程 = 速度 × 时间。`,`列式：${v} × ${t}。`,`${v} × ${t} = ${answer}（米）。`];
+    solution=`${v} × ${t} = ${answer}（米）`;
+  }else if(type==='average'){
+    const avg=ri(84,94), d1=ri(-5,5), d2=ri(-5,5), d3=-(d1+d2);
+    const a=avg+d1, b=avg+d2, c=avg+d3; answer=avg; unit='分';
+    prompt=`三次数学练习分别得了 ${a} 分、${b} 分、${c} 分，平均每次得多少分？`;
+    visual={kind:'story',scene:'average',a,b,c};
+    hints=[`平均数 = 总数 ÷ 份数。`,`先求和：${a} + ${b} + ${c} = ${a+b+c}（分）。`,`再除以 3：${a+b+c} ÷ 3 = ${avg}（分）。`];
+    solution=`(${a} + ${b} + ${c}) ÷ 3 = ${a+b+c} ÷ 3 = ${avg}（分）`;
+  }else if(type==='times'){
+    const a=ri(12,36), k=ri(2,5); answer=a*k; unit='棵';
+    prompt=`果园里有梨树 ${a} 棵，苹果树的棵数是梨树的 ${k} 倍，苹果树有多少棵？`;
+    visual={kind:'story',scene:'garden',a,k};
+    hints=[`「是……的几倍」用乘法计算。`,`梨树 ${a} 棵，苹果树是它的 ${k} 倍。`,`${a} × ${k} = ${answer}（棵）。`];
+    solution=`${a} × ${k} = ${answer}（棵）`;
+  }else if(type==='remain'){
+    const per=ri(8,20), days=ri(3,7), total=per*days+ri(12,60); answer=total-per*days; unit='页';
+    prompt=`一本故事书有 ${total} 页，每天看 ${per} 页，看了 ${days} 天，还剩多少页没看？`;
+    visual={kind:'story',scene:'book',total,per,days};
+    hints=[`先算「已经看了多少页」，再用总页数减去它。`,`已看：${per} × ${days} = ${per*days}（页）。`,`还剩：${total} − ${per*days} = ${answer}（页）。`];
+    solution=`${total} − ${per} × ${days} = ${total} − ${per*days} = ${answer}（页）`;
+  }else if(type==='fracWord'){
+    const d=pick([2,3,4,5,6,8]), k=ri(3,12), L=d*k, n=ri(1,d-1); answer=k*n; unit='米';
+    prompt=`一根彩带长 ${L} 米，用去了它的 ${n}/${d}，用去了多少米？`;
+    visual={kind:'story',scene:'rope',L,n,d};
+    hints=[`求 ${L} 的 ${n}/${d}，先把 ${L} 平均分成 ${d} 份。`,`每份：${L} ÷ ${d} = ${k}（米），取其中 ${n} 份。`,`${k} × ${n} = ${answer}（米）。`];
+    solution=`${L} ÷ ${d} × ${n} = ${k} × ${n} = ${answer}（米）`;
+  }else if(type==='decWord'){
+    const p=ri(7,17)/2, w=ri(3,9)/2; answer=Math.round(p*w*100)/100; unit='元';
+    prompt=`苹果每千克 ${fmt(p)} 元，妈妈买了 ${fmt(w)} 千克，一共需要多少元？`;
+    visual={kind:'story',scene:'fruit',p,w};
+    hints=[`总价 = 单价 × 数量。`,`列式：${fmt(p)} × ${fmt(w)}。`,`先按整数算 ${Math.round(p*10)} × ${Math.round(w*10)}，再点出两位小数，得 ${fmt(answer)} 元。`];
+    solution=`${fmt(p)} × ${fmt(w)} = ${fmt(answer)}（元）`;
+  }else{
+    const a=ri(4,12), b=ri(6,15), c=ri(10,Math.min(a*b-5,60)); answer=a*b-c; unit='瓶';
+    prompt=`超市运来 ${a} 箱牛奶，每箱 ${b} 瓶，卖出 ${c} 瓶，还剩多少瓶？`;
+    visual={kind:'story',scene:'milk',a,b,c};
+    hints=[`先算「一共运来多少瓶」，再减去卖出的。`,`一共：${a} × ${b} = ${a*b}（瓶）。`,`还剩：${a*b} − ${c} = ${answer}（瓶）。`];
+    solution=`${a} × ${b} − ${c} = ${a*b} − ${c} = ${answer}（瓶）`;
+  }
+  return mk({type:'word',chip:'应用题',prompt,answer:{kind:'number',value:answer},inputMode,unit,qNo:0,visual,hints,solution});
+}
+
+function genFinal(type){
+  let prompt, answer, visual, hints, solution;
+  if(type==='meet'){
+    const v1=ri(4,12)*5, v2=ri(4,12)*5, t=ri(2,6); answer=(v1+v2)*t;
+    prompt=`两辆小车从两地同时相向而行，速度分别是 ${v1} 千米/时和 ${v2} 千米/时，${t} 小时后相遇。两地相距多少千米？`;
+    visual={kind:'story',scene:'meet',v1,v2,t};
+    hints=[`相向而行时，每小时两车一共接近 ${v1} + ${v2} 千米。`,`速度和：${v1} + ${v2} = ${v1+v2}（千米/时）。`,`距离：${v1+v2} × ${t} = ${answer}（千米）。`];
+    solution=`(${v1} + ${v2}) × ${t} = ${answer}（千米）`;
+    return mk({type:'word',chip:'综合挑战',prompt,answer:{kind:'number',value:answer},inputMode:'number',unit:'千米',qNo:0,visual,hints,solution});
+  }
+  if(type==='plant'){
+    const d=ri(3,9), n=ri(5,15), L=d*n; answer=n+1;
+    prompt=`一条小路长 ${L} 米，每隔 ${d} 米栽一棵树（两端都栽），一共要栽多少棵树？`;
+    visual={kind:'story',scene:'plant',L,d,n};
+    hints=[`先算间隔数：${L} ÷ ${d}。`,`间隔数 = ${L} ÷ ${d} = ${n} 个。`,`两端都栽时，棵数 = 间隔数 + 1 = ${answer}（棵）。`];
+    solution=`${L} ÷ ${d} + 1 = ${n} + 1 = ${answer}（棵）`;
+    return mk({type:'word',chip:'综合挑战',prompt,answer:{kind:'number',value:answer},inputMode:'number',unit:'棵',qNo:0,visual,hints,solution});
+  }
+  if(type==='compFrac'){
+    const d=pick([4,5,6,8,10]), n1=ri(1,d-2), n2=ri(1,d-n1-1);
+    const s=simplify(d-n1-n2,d); answer=s;
+    prompt=`一堆沙子，第一天用去 ${n1}/${d}，第二天用去 ${n2}/${d}，还剩下这堆沙子的几分之几？`;
+    visual={kind:'fracbars',parts:[{n:n1,d},{n:n2,d},{n:d-n1-n2,d}],op:'剩几分之几'};
+    hints=[`把整堆沙子看作 1，也就是 ${d}/${d}。`,`两天一共用去：${n1}/${d} + ${n2}/${d} = ${n1+n2}/${d}。`,`还剩：${d}/${d} − ${n1+n2}/${d} = ${d-n1-n2}/${d} = ${s.n}/${s.d}。`];
+    solution=`1 − ${n1}/${d} − ${n2}/${d} = ${d-n1-n2}/${d} = ${s.n}/${s.d}`;
+    return mk({type:'fraction',chip:'综合挑战',prompt,answer:{kind:'fraction',n:s.n,d:s.d},inputMode:'fraction',qNo:0,visual,hints,solution});
+  }
+  if(type==='multiMix'){
+    const a=ri(4,10), b=ri(3,8), c=ri(2,5), d=ri(5,Math.max(5,(a+b)*c-3)); answer=(a+b)*c-d;
+    prompt=`(${a} + ${b}) × ${c} − ${d} = ?`;
+    visual={kind:'flow',steps:[`${a} + ${b}`,`× ${c}`,`− ${d}`],op:'混合'};
+    hints=[`先算括号，再算乘法，最后算减法。`,`${a} + ${b} = ${a+b}，接着 ${a+b} × ${c} = ${(a+b)*c}。`,`最后 ${(a+b)*c} − ${d} = ${answer}。`];
+    solution=`(${a} + ${b}) × ${c} − ${d} = ${(a+b)*c} − ${d} = ${answer}`;
+    return mk({type:'arith',chip:'综合挑战',prompt,answer:{kind:'number',value:answer},inputMode:'number',qNo:0,visual,hints,solution});
+  }
+  const q = genWord(pick(['shop','speed','average','remain','fracWord','decWord']));
+  q.chip='综合挑战'; return q;
+}
+
+function makeQuestions(levelIdx, count=8){
+  const pools = [
+    ['add','sub','mul','div','parenAddMul','mulAdd','subMul','parenDiv'],
+    ['sameAdd','sameSub','diffAdd','diffSub','ofInt','fracMulInt','simplify','partOfWhole'],
+    ['add1','sub1','moneyAdd','mulInt','divInt','unit','change','yuanJiao'],
+    ['shop','speed','average','times','remain','fracWord','decWord','milk'],
+    ['meet','plant','compFrac','multiMix','multiMix','shop','fracWord','decWord']
+  ];
+  const gens = [genArith, genFraction, genDecimal, genWord, genFinal];
+  return shuffle(pools[levelIdx]).slice(0,count).map(t => gens[levelIdx](t));
+}
+
+/* ============================================================
+   5. 游戏状态
+   ============================================================ */
+const state = {
+  screen:'home', levelIdx:0, questions:[], qIndex:0,
+  input:{mode:'number', raw:'', num:'', den:'', focus:'num'},
+  hintLevel:0, wrongTries:0, revealedSolution:false, locked:false,
+  showDiagram:false, levelStars:0, levelCorrect:0, combo:0, maxCombo:0,
+  practiceMistakes:false, mistakeQueue:[], lastLevelIdx:0
+};
+
+function showScreen(name){
+  state.screen = name;
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id==='screen-'+name));
+  resizeCanvases();
+}
+
+/* ============================================================
+   6. 原创 Canvas 绘制库
+   ============================================================ */
+function fitCanvas(cv){
+  if(!cv) return null;
+  const rect = cv.getBoundingClientRect();
+  if(rect.width<2||rect.height<2) return null;
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  const w = Math.round(rect.width*dpr), h = Math.round(rect.height*dpr);
+  if(cv.width!==w || cv.height!==h){ cv.width=w; cv.height=h; }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx, w:rect.width, h:rect.height};
+}
+function resizeCanvases(){
+  ['homeCanvas','sceneCanvas','diagramCanvas','completeCanvas'].forEach(id=>fitCanvas($(id)));
+}
+window.addEventListener('resize', resizeCanvases);
+
+function rr(ctx,x,y,w,h,r,fill,stroke,lw=2){
+  ctx.beginPath(); ctx.roundRect(x,y,w,h,r);
+  if(fill){ctx.fillStyle=fill;ctx.fill();}
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}
+}
+function starPath(ctx,cx,cy,r,points=5){
+  ctx.beginPath();
+  for(let i=0;i<points*2;i++){
+    const a = -Math.PI/2 + i*Math.PI/points, rad = (i%2? r*0.46 : r);
+    const x=cx+Math.cos(a)*rad, y=cy+Math.sin(a)*rad;
+    i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+  }
+  ctx.closePath();
+}
+function drawStar(ctx,cx,cy,r,color='#ffc93c',stroke='#2c3e50'){
+  starPath(ctx,cx,cy,r); ctx.fillStyle=color; ctx.fill();
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();}
+}
+function drawCloud(ctx,x,y,s=1,alpha=1){
+  ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.scale(s,s);
+  ctx.fillStyle='#fff';ctx.strokeStyle='#a8d3e2';ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.moveTo(-16,12);
+  ctx.bezierCurveTo(-30,12,-30,-10,-12,-12);
+  ctx.bezierCurveTo(-8,-34,24,-36,30,-14);
+  ctx.bezierCurveTo(48,-20,62,-4,54,10);
+  ctx.bezierCurveTo(58,20,40,20,34,14);
+  ctx.lineTo(-10,14);
+  ctx.closePath();
+  ctx.fill();ctx.stroke();ctx.restore();
+}
+function drawTree(ctx,x,y,s=1,kind='candy'){
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+  ctx.fillStyle='#a16b45';ctx.strokeStyle='#2c3e50';ctx.lineWidth=2.5;
+  rr(ctx,-5,-34,10,36,3,'#a16b45','#2c3e50',2.5);
+  if(kind==='candy'){
+    ctx.fillStyle='#ff7a59';ctx.strokeStyle='#2c3e50';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.arc(0,-46,22,0,7);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#fff3d6';ctx.beginPath();ctx.arc(-7,-51,5,0,7);ctx.arc(8,-44,5,0,7);ctx.fill();
+  }else{
+    ctx.fillStyle='#43c98e';ctx.strokeStyle='#2c3e50';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(0,-78);ctx.lineTo(-23,-36);ctx.lineTo(23,-36);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,-62);ctx.lineTo(-27,-24);ctx.lineTo(27,-24);ctx.closePath();ctx.fill();ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawApple(ctx,x,y,r=11){
+  ctx.save();ctx.translate(x,y);
+  ctx.fillStyle='#ff6b5b';ctx.strokeStyle='#2c3e50';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(-r*.35,0,r*.72,0,7);ctx.arc(r*.35,0,r*.72,0,7);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#5d3a24';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(0,-r*.55);ctx.lineTo(2,-r*1.05);ctx.stroke();
+  ctx.fillStyle='#4ec47c';ctx.beginPath();ctx.ellipse(r*.45,-r*.85,r*.4,r*.2,-.4,0,7);ctx.fill();ctx.stroke();
+  ctx.restore();
+}
+function drawCoin(ctx,x,y,r=13){
+  ctx.save();ctx.translate(x,y);
+  ctx.fillStyle='#ffc93c';ctx.strokeStyle='#2c3e50';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#fff3c4';ctx.beginPath();ctx.arc(0,0,r*.72,0,7);ctx.fill();
+  ctx.fillStyle='#b57c12';ctx.font=`900 ${r}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('¥',0,1);
+  ctx.restore();
+}
+function drawFox(ctx,x,y,s=1,mood='happy',t=0){
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+  const bob = Math.sin(t*2.2)*2;
+  ctx.translate(0,bob);
+  // 尾巴
+  ctx.save();ctx.translate(-30,12);ctx.rotate(Math.sin(t*3)*.12-.2);
+  ctx.fillStyle='#ff8b4a';ctx.strokeStyle='#2c3e50';ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.ellipse(-10,0,24,14,0,0,7);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#fff7e6';ctx.beginPath();ctx.ellipse(-26,-2,10,8,0,0,7);ctx.fill();ctx.stroke();
+  ctx.restore();
+  // 身体
+  ctx.fillStyle='#ff8b4a';ctx.strokeStyle='#2c3e50';ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.ellipse(0,24,22,24,0,0,7);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#fff7e6';ctx.beginPath();ctx.ellipse(0,28,12,15,0,0,7);ctx.fill();
+  // 耳朵
+  ctx.fillStyle='#ff8b4a';
+  ctx.beginPath();ctx.moveTo(-20,-18);ctx.lineTo(-25,-44);ctx.lineTo(-3,-28);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(20,-18);ctx.lineTo(25,-44);ctx.lineTo(3,-28);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#ffd7b5';
+  ctx.beginPath();ctx.moveTo(-17,-22);ctx.lineTo(-20,-36);ctx.lineTo(-8,-27);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(17,-22);ctx.lineTo(20,-36);ctx.lineTo(8,-27);ctx.closePath();ctx.fill();
+  // 头
+  ctx.fillStyle='#ff8b4a';ctx.beginPath();ctx.ellipse(0,-10,28,23,0,0,7);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#fff7e6';ctx.beginPath();ctx.ellipse(0,0,19,13,0,0,7);ctx.fill();
+  // 眼睛
+  ctx.fillStyle='#2c3e50';
+  if(mood==='cheer'){
+    ctx.lineWidth=3;ctx.strokeStyle='#2c3e50';
+    [-10,10].forEach(ex=>{ctx.beginPath();ctx.arc(ex,-13,5,Math.PI*1.1,Math.PI*1.9);ctx.stroke();});
+  }else{
+    const blink = (Math.sin(t*1.7)>0.985) ? 1 : 7;
+    ctx.beginPath();ctx.ellipse(-10,-13,3,blink,0,0,7);ctx.ellipse(10,-13,3,blink,0,0,7);ctx.fill();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-11,-15,1.3,0,7);ctx.arc(9,-15,1.3,0,7);ctx.fill();
+  }
+  // 腮红与鼻子
+  ctx.fillStyle='rgba(255,122,89,.55)';ctx.beginPath();ctx.arc(-18,-3,4.5,0,7);ctx.arc(18,-3,4.5,0,7);ctx.fill();
+  ctx.fillStyle='#2c3e50';ctx.beginPath();ctx.ellipse(0,-3,4,3,0,0,7);ctx.fill();
+  ctx.strokeStyle='#2c3e50';ctx.lineWidth=2;ctx.beginPath();
+  if(mood==='think'){ctx.moveTo(0,0);ctx.lineTo(2,4);ctx.lineTo(-2,4);}
+  else{ctx.moveTo(0,0);ctx.quadraticCurveTo(-4,6,-8,2);ctx.moveTo(0,0);ctx.quadraticCurveTo(4,6,8,2);}
+  ctx.stroke();
+  // 挥手
+  ctx.save();ctx.translate(20,18);ctx.rotate(mood==='cheer'?-0.8+Math.sin(t*8)*.25:-0.2+Math.sin(t*3)*.15);
+  ctx.fillStyle='#ff8b4a';ctx.beginPath();ctx.ellipse(6,0,8,6,0,0,7);ctx.fill();ctx.stroke();ctx.restore();
+  ctx.restore();
+}
+function drawBoat(ctx,x,y,s=1,t=0){
+  ctx.save();ctx.translate(x,y+Math.sin(t*2)*3);ctx.scale(s,s);
+  // 船身
+  ctx.fillStyle='#ff7a59';ctx.strokeStyle='#2c3e50';ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(-42,0);ctx.lineTo(42,0);ctx.lineTo(30,20);ctx.lineTo(-30,20);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#fff4df';rr(ctx,-39,-2,78,7,3,'#fff4df','#2c3e50',2);
+  // 桅杆和帆
+  ctx.strokeStyle='#2c3e50';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,-2);ctx.lineTo(0,-66);ctx.stroke();
+  ctx.fillStyle='#ffc93c';ctx.beginPath();ctx.moveTo(3,-62);ctx.quadraticCurveTo(36,-42,3,-10);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#8b7bf0';ctx.beginPath();ctx.moveTo(-3,-56);ctx.quadraticCurveTo(-30,-38,-3,-14);ctx.closePath();ctx.fill();ctx.stroke();
+  // 小旗
+  ctx.fillStyle='#43c98e';ctx.beginPath();ctx.moveTo(0,-66);ctx.lineTo(20,-60);ctx.lineTo(0,-54);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.restore();
+}
+function drawBackdrop(ctx,w,h,t,opt={}){
+  const g=ctx.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,'#bfeaff');g.addColorStop(.55,'#e7f8ff');g.addColorStop(1,'#fff4d8');
+  ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  // 太阳
+  ctx.save();ctx.translate(w*.84,h*.16);
+  ctx.fillStyle='rgba(255,222,120,.35)';ctx.beginPath();ctx.arc(0,0,52+Math.sin(t)*3,0,7);ctx.fill();
+  ctx.fillStyle='#ffd65a';ctx.strokeStyle='#e5a72c';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,30,0,7);ctx.fill();ctx.stroke();ctx.restore();
+  // 云
+  drawCloud(ctx,(w*.12 + t*10)%(w+140)-70,h*.16,.85,.9);
+  drawCloud(ctx,(w*.55 + t*6)%(w+140)-70,h*.10,.65,.75);
+  // 远山/岛
+  ctx.fillStyle='#b8e7cf';ctx.beginPath();ctx.moveTo(0,h*.72);
+  ctx.quadraticCurveTo(w*.15,h*.52,w*.32,h*.72);ctx.quadraticCurveTo(w*.5,h*.58,w*.68,h*.72);
+  ctx.quadraticCurveTo(w*.85,h*.55,w,h*.72);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.fill();
+  // 海
+  const seaY=h*.76;
+  const sg=ctx.createLinearGradient(0,seaY,0,h);
+  sg.addColorStop(0,'#6bd3e2');sg.addColorStop(1,'#3fa9c4');
+  ctx.fillStyle=sg;ctx.fillRect(0,seaY,w,h-seaY);
+  ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=2;
+  for(let row=0;row<3;row++){
+    const yy=seaY+14+row*22;
+    ctx.beginPath();
+    for(let x=-10;x<=w+10;x+=10){ const y=yy+Math.sin(x*.035+t*1.8+row)*3; x===-10?ctx.moveTo(x,y):ctx.lineTo(x,y); }
+    ctx.stroke();
+  }
+  if(opt.rainbow){
+    const colors=['#ff7a59','#ffc93c','#43c98e','#4aa8e8','#8b7bf0'];
+    colors.forEach((c,i)=>{ctx.strokeStyle=c;ctx.lineWidth=7;ctx.beginPath();ctx.arc(w*.5,h*.92,Math.min(w*.36,240)-i*8,Math.PI,0);ctx.stroke();});
+  }
+}
+function drawSpeech(ctx,x,y,text,s=1){
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+  ctx.font='800 14px "Microsoft YaHei",sans-serif';
+  const tw=Math.min(ctx.measureText(text).width+26,240);
+  rr(ctx,-tw/2,-34,tw,34,12,'#fff','#2c3e50',2);
+  ctx.beginPath();ctx.moveTo(-8,0);ctx.lineTo(0,10);ctx.lineTo(8,0);ctx.fillStyle='#fff';ctx.fill();
+  ctx.strokeStyle='#2c3e50';ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle='#2c3e50';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,0,-17,tw-16);
+  ctx.restore();
+}
+
+/* ---------- 题目插画绘制 ---------- */
+function drawFractionBar(ctx,x,y,w,h,n,d,color='#ff7a59',label){
+  const cell=w/d, shade=clamp(n,0,d);
+  const gap=cell>=16?1:0.5, lw=cell>=14?2:1, r=Math.min(4,cell/4,h/4);
+  for(let i=0;i<d;i++){
+    rr(ctx,x+i*cell,y,Math.max(1,cell-gap),h,r,i<shade?color:'#fff','#2c3e50',lw);
+  }
+  if(label){ctx.fillStyle='#2c3e50';ctx.font='900 13px "Microsoft YaHei",sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(label,x,y+h+13);}
+}
+/* 把 p.n/p.d 展开成若干条等长的「1」，避免涂色超过整条 */
+function fractionBarsOf(p){
+  const rows=[]; let rem=p.n;
+  do{ const full=rem>=p.d; rows.push({n:full?p.d:rem,d:p.d}); rem-=p.d; }while(rem>0);
+  return rows;
+}
+function drawProblemScene(ctx,w,h,q,t){
+  drawBackdrop(ctx,w,h,t);
+  const v=q.visual;
+  const top=22, cw=Math.max(210,w-140); // 右侧留给小算狐
+  // 前景草地台面
+  rr(ctx,14,top+8,w-28,h-top-22,20,'rgba(255,253,248,.92)','#2c3e50',2.5);
+
+  if(v.kind==='counters'){
+    const aShow=Math.min(v.a,20), bShow=Math.min(v.b,20);
+    const split=cw*.45;
+    rr(ctx,26,top+22,split-40,h-top-58,14,'#fff4e3','#e8cba0',2);
+    rr(ctx,split+8,top+22,cw-split-34,h-top-58,14,'#eef6ff','#bcd7f0',2);
+    const cols=Math.max(3,Math.floor((split-60)/28));
+    for(let i=0;i<aShow;i++){
+      const ix=42+(i%cols)*((split-64)/cols), iy=top+46+Math.floor(i/cols)*34;
+      if(iy<h-45) v.icon==='apple'?drawApple(ctx,ix,iy,9):drawStar(ctx,ix,iy,10,'#ffc93c');
+    }
+    const cols2=Math.max(3,Math.floor((cw-split-60)/28));
+    for(let i=0;i<bShow;i++){
+      const ix=split+22+(i%cols2)*((cw-split-60)/cols2), iy=top+46+Math.floor(i/cols2)*34;
+      if(iy<h-45) v.icon==='apple'?drawApple(ctx,ix,iy,9):drawStar(ctx,ix,iy,10,'#8b7bf0','#2c3e50');
+    }
+    ctx.fillStyle='#2c3e50';ctx.font='900 18px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
+    ctx.fillText(v.a+' 个',split/2+6,top+40); ctx.fillText(v.b+' 个',(split+cw)/2,top+40);
+    ctx.font='900 26px sans-serif';ctx.fillStyle='#ff7a59';ctx.fillText(v.op,(split+cw/2)/2,h/2+6);
+    if(v.a>20||v.b>20){ctx.font='700 11px "Microsoft YaHei",sans-serif';ctx.fillStyle='#708496';ctx.fillText('（图示只画出部分，按题目数字计算）',cw/2,h-20);}
+  }else if(v.kind==='grid'){
+    const R=v.rows,C=v.cols, cell=Math.min(26,(cw-70)/Math.max(R,C));
+    const ox=(cw-C*cell)/2-6, oy=top+26;
+    for(let r=0;r<R;r++)for(let c=0;c<C;c++){
+      drawStar(ctx,ox+c*cell+cell/2,oy+r*cell+cell/2,cell*.36, (r+c)%2?'#ffc93c':'#ff9f68');
+    }
+    ctx.fillStyle='#2c3e50';ctx.font='800 14px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
+    ctx.fillText(`${R} 行 × 每行 ${C} 个`,cw/2,h-26);
+  }else if(v.kind==='share'){
+    const G=v.groups, bw=Math.min(76,(cw-40-8*(G-1))/G);
+    const ox=(cw-(G*bw+(G-1)*8))/2;
+    for(let g=0;g<G;g++){
+      rr(ctx,ox+g*(bw+8),top+38,bw,h-top-86,12,'#fff4e3','#2c3e50',2);
+      const dots=Math.min(v.size,12);
+      for(let i=0;i<dots;i++){
+        drawStar(ctx,ox+g*(bw+8)+bw/2+(i%2-0.5)*14,top+62+Math.floor(i/2)*18,6,'#ffc93c');
+      }
+      ctx.fillStyle='#2c3e50';ctx.font='900 14px sans-serif';ctx.textAlign='center';
+      ctx.fillText('第'+(g+1)+'份',ox+g*(bw+8)+bw/2,h-34);
+    }
+    ctx.fillStyle='#ff7a59';ctx.font='900 16px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
+    ctx.fillText(`把 ${v.total} 平均分成 ${v.groups} 份`,cw/2,top+28);
+  }else if(v.kind==='flow'){
+    const steps=v.steps, n=steps.length, bw=Math.min(140,(cw-40-(n-1)*26)/n), gap=26;
+    const ox=(cw-(n*bw+(n-1)*gap))/2, by=top+62;
+    steps.forEach((s,i)=>{
+      const x=ox+i*(bw+gap);
+      rr(ctx,x,by,bw,54,14,i===n-1?'#ffe4a3':'#e8f4ff','#2c3e50',2.5);
+      ctx.fillStyle='#2c3e50';ctx.font='900 19px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(s,x+bw/2,by+27);
+      if(i<n-1){ctx.fillStyle='#ff7a59';ctx.font='900 22px sans-serif';ctx.fillText('→',x+bw+gap/2,by+27);}
+    });
+    ctx.fillStyle='#708496';ctx.font='800 14px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
+    ctx.fillText('按运算顺序一步一步来',cw/2,top+34);
+  }else if(v.kind==='fracbars'){
+    const parts=v.parts, bw=Math.min(cw-90,330), ox=(cw-bw)/2-6;
+    const colors=['#ff7a59','#8b7bf0','#43c98e'];
+    const rows=[];
+    parts.forEach((p,pi)=>fractionBarsOf(p).forEach(r=>rows.push({...r,pi})));
+    const y0=top+28, avail=Math.max(rows.length*14,h-36-y0);
+    const step=Math.min(52,avail/rows.length), bh=Math.min(30,Math.max(12,step-22));
+    rows.forEach((r,i)=>{
+      const yy=y0+i*step;
+      drawFractionBar(ctx,ox,yy,bw,bh,r.n,r.d,colors[r.pi%3],step-bh>=20?`${r.n}/${r.d}`:null);
+      if(i===0 && v.op){
+        ctx.fillStyle='#2c3e50';ctx.font='900 16px "Microsoft YaHei",sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';
+        ctx.fillText(v.op,ox-8,yy+bh/2,Math.max(0,ox-12));
+      }
+    });
+    const improper=parts.some(p=>p.n>p.d);
+    ctx.fillStyle='#708496';ctx.font='800 12px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
+    ctx.fillText(improper?'涂色超过 1 就接着画下一条完整的「1」':(v.common?`通分后公分母是 ${v.common}，每小格一样大`:'整条表示 1，涂色部分表示分数'),cw/2,h-24,cw-16);
+  }else if(v.kind==='fracOfInt'){
+    const bw=cw-80, ox=40, y=top+62;
+    const cell=bw/v.parts;
+    for(let i=0;i<v.parts;i++){
+      rr(ctx,ox+i*cell,y,cell-2,48,8,i<v.shade?'#ff7a59':'#fff','#2c3e50',2);
+      ctx.fillStyle='#2c3e50';ctx.font='900 13px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(String(v.total/v.parts),ox+i*cell+cell/2,y+24);
+    }
+    ctx.fillStyle='#708496';ctx.font='800 13px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
+    ctx.fillText(`把 ${v.total} 平均分成 ${v.parts} 份，取其中 ${v.shade} 份`,cw/2,h-26);
+  }else if(v.kind==='decimalGrid' || v.kind==='money' || v.kind==='ruler'){
+    if(v.kind==='decimalGrid'){
+      // 位值表只列题目中的两个数与运算符，结果留空，不直接给出答案
+      const a=v.a,b=v.b,k=v.k,op=v.op;
+      const operand2=(op==='+'||op==='−')?fmt(b):String(k);
+      const opW=26, cellW=Math.min(64,(cw-opW-20)/3), ox=(cw-(opW+cellW*3))/2;
+      const headY=top+30, rowTop=headY+16;
+      const step=Math.min(38,(h-34-rowTop)/3), rh=Math.max(14,step-5), font=Math.min(18,rh*.72);
+      ctx.fillStyle='#708496';ctx.font='800 12px "Microsoft YaHei",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ['个位','十分位','百分位'].forEach((c,i)=>ctx.fillText(c,ox+opW+i*cellW+cellW/2,headY));
+      const drawRow=(yy,numStr,sym,blank)=>{
+        const gx=ox+opW;
+        if(sym){ctx.fillStyle='#ff7a59';ctx.font=`900 ${Math.min(22,font+4)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(sym,ox+opW/2,yy+rh/2);}
+        rr(ctx,gx,yy,cellW*3,rh,6,blank?'#fff9ea':'#fff','#2c3e50',1.5);
+        if(blank) return;
+        const parts=String(numStr).split('.'), dec=parts[1]||'';
+        ctx.fillStyle='#2c3e50';ctx.font=`900 ${font}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText(parts[0]||'0',gx+cellW*.5,yy+rh/2);
+        if(parts.length>1){
+          ctx.fillStyle='#ff7a59';ctx.font=`900 ${font+2}px sans-serif`;ctx.fillText('·',gx+cellW,yy+rh/2);
+          ctx.fillStyle='#2c3e50';ctx.font=`900 ${font}px sans-serif`;
+        }
+        if(dec[0])ctx.fillText(dec[0],gx+cellW*1.5,yy+rh/2);
+        if(dec[1])ctx.fillText(dec[1],gx+cellW*2.5,yy+rh/2);
+      };
+      drawRow(rowTop,fmt(a),'',false);
+      drawRow(rowTop+step,operand2,op,false);
+      drawRow(rowTop+step*2,'','?',true);
+      const notes={'+':'小数点对齐，从十分位加起','−':'小数点对齐，从十分位减起','×':`${fmt(a)} × ${k}：先按整数算，再点小数点`,'÷':`把 ${fmt(a)} 平均分成 ${k} 份`};
+      ctx.fillStyle='#708496';ctx.font='800 12px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
+      ctx.fillText(notes[op]||'',cw/2,h-24,cw-16);
+    }else if(v.kind==='money'){
+      drawCoin(ctx,cw*.22,h*.52,20);drawCoin(ctx,cw*.32,h*.52,20);
+      ctx.fillStyle='#ff7a59';ctx.font='900 26px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(v.op==='+'?'+':v.op==='找零'?'→':v.op==='改写'?'=':'−',cw*.5,h*.52);
+      drawCoin(ctx,cw*.68,h*.52,20);drawCoin(ctx,cw*.78,h*.52,20);
+      ctx.fillStyle='#708496';ctx.font='800 13px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
+      ctx.fillText('小心对齐小数点，别把「角」当成「分」哦',cw/2,h-24);
+    }else{
+      const bw=cw-70, ox=35, y=h*.48;
+      rr(ctx,ox,y,bw,24,6,'#fff4e3','#2c3e50',2);
+      const segs=10, sw=bw/segs;
+      for(let i=0;i<segs;i++){ctx.strokeStyle='#2c3e50';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(ox+i*sw,y);ctx.lineTo(ox+i*sw,y+(i%5?8:16));ctx.stroke();}
+      ctx.fillStyle='#2c3e50';ctx.font='900 14px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
+      ctx.fillText(`1 ${v.big} = ${v.rate} ${v.small}，大单位换小单位 × ${v.rate}`,cw/2,h-26);
+    }
+  }else if(v.kind==='story'){
+    const sc=v.scene;
+    if(sc==='shop'||sc=='fruit'||sc==='milk'){
+      for(let i=0;i<3;i++) drawApple(ctx,cw*.18+i*36,h*.52,12);
+      rr(ctx,cw*.52,h*.36,90,62,10,'#ffe1b5','#2c3e50',2.5);
+      ctx.fillStyle='#ff7a59';rr(ctx,cw*.52,h*.36,90,18,8,'#ff7a59','#2c3e50',2);
+      ctx.fillStyle='#2c3e50';ctx.font='900 15px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
+      ctx.fillText(sc==='milk'?'牛奶':sc==='fruit'?'水果店':'书店',cw*.52+45,h*.52+8);
+      drawCoin(ctx,cw*.52-14,h*.76,12);drawCoin(ctx,cw*.52+14,h*.76,12);
+    }else if(sc==='travel'||sc==='meet'){
+      // 小车与路程线
+      rr(ctx,30,h*.58,cw-60,6,3,'#9bd7e8','#2c3e50',1.5);
+      const carX = sc==='meet'? cw*.42-40 : cw*.32;
+      rr(ctx,carX,h*.44,52,26,7,'#ff7a59','#2c3e50',2.5);
+      rr(ctx,carX+10,h*.38,28,12,4,'#c9eeff','#2c3e50',2);
+      ctx.fillStyle='#2c3e50';ctx.fillRect(carX+10,h*.68,12,10);ctx.fillRect(carX+34,h*.68,12,10);
+      if(sc==='meet'){
+        rr(ctx,cw*.72,h*.44,52,26,7,'#8b7bf0','#2c3e50',2.5);
+        rr(ctx,cw*.72+10,h*.38,28,12,4,'#c9eeff','#2c3e50',2);
+        ctx.fillStyle='#2c3e50';ctx.font='900 18px sans-serif';ctx.fillText('← 相向而行 →',cw/2,h*.34);
+      }
+    }else if(sc==='average'||sc==='book'){
+      const labels = sc==='average' ? [v.a,v.b,v.c] : [v.per+'页/天', v.days+'天', '? 页'];
+      for(let i=0;i<3;i++){
+        const bx=cw*.14+i*62;
+        rr(ctx,bx,h*.38,50,56,6,['#ff7a59','#ffc93c','#8b7bf0'][i],'#2c3e50',2.5);
+        ctx.fillStyle='#fff';ctx.font='900 14px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
+        ctx.fillText(String(labels[i]),bx+25,h*.38+32);
+      }
+    }else if(sc==='garden'||sc==='plant'){
+      for(let i=0;i<4;i++) drawTree(ctx,cw*.18+i*((cw*.64)/3),h*.68,.75,i%2?'candy':'pine');
+    }else if(sc==='rope'){
+      ctx.strokeStyle='#ff7a59';ctx.lineWidth=10;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(40,h*.5);ctx.quadraticCurveTo(cw/2,h*.35,cw-40,h*.5);ctx.stroke();
+      ctx.strokeStyle='#2c3e50';ctx.lineWidth=2;ctx.stroke();
+      drawStar(ctx,cw*.32,h*.46,10,'#ffc93c');
+    }
+  }
+  // 小算狐与气泡（右下角，不遮挡题目图示）
+  drawFox(ctx,w-46,h-50,.60, state.locked?'cheer':'happy', t);
+  if(!state.locked && w>450){
+    const tips=['认真读题，慢慢算～','可以先点「提示」哦','算完记得检查一遍！','点「图解」看帮助'];
+    drawSpeech(ctx,w-94,h-84,tips[state.qIndex%tips.length],.72);
+  }
+}
+
+/* ---------- 图解绘制 ---------- */
+function drawDiagram(ctx,w,h,q){
+  ctx.clearRect(0,0,w,h);
+  rr(ctx,6,6,w-12,h-12,14,'#fffdf5','#e5dcc8',2);
+  const v=q.visual;
+  ctx.fillStyle='#2c3e50';ctx.font='900 15px "Microsoft YaHei",sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
+  ctx.fillText('思路图解',20,26);
+  const y=54;
+  if(v.kind==='fracbars'){
+    const parts=v.parts, colors=['#ff7a59','#8b7bf0','#43c98e'];
+    if(v.common){
+      const pad=w<360?10:16, gap=w<360?12:26;
+      const barW=(w-pad*2-gap)/2, lx=pad, rx=lx+barW+gap;
+      const step=Math.min(46,(h-30-y)/parts.length), bh=Math.min(22,Math.max(12,step-16));
+      ctx.fillStyle='#708496';ctx.font='800 11px "Microsoft YaHei",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText('原来',lx+barW/2,y-12); ctx.fillText('通分后',rx+barW/2,y-12);
+      parts.forEach((p,i)=>{
+        const yy=y+i*step, m=p.n*(v.common/p.d), color=colors[i%2];
+        drawFractionBar(ctx,lx,yy,barW,bh,p.n,p.d,color);
+        drawFractionBar(ctx,rx,yy,barW,bh,m,v.common,color);
+        ctx.fillStyle='#ff7a59';ctx.font=`900 ${Math.min(13,gap*.75)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText('→',lx+barW+gap/2,yy+bh/2);
+        if(step>=32){
+          ctx.fillStyle='#2c3e50';ctx.font='800 11px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
+          ctx.fillText(`${p.n}/${p.d}`,lx+barW/2,yy+bh+10);
+          ctx.fillText(`${m}/${v.common}`,rx+barW/2,yy+bh+10);
+        }
+      });
+      ctx.fillStyle='#2c3e50';ctx.font='800 12px "Microsoft YaHei",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(`通分：分母都变成 ${v.common}，两条整体一样长，每小格一样大`,w/2,h-14,w-20);
+    }else{
+      const rows=[];
+      parts.forEach((p,pi)=>fractionBarsOf(p).forEach(r=>rows.push({...r,pi})));
+      const bw=Math.min(w-36,300), ox=(w-bw)/2;
+      const step=Math.min(40,(h-24-y)/rows.length), bh=Math.min(22,Math.max(10,step-(rows.length<=3?12:3)));
+      rows.forEach((r,i)=>drawFractionBar(ctx,ox,y+i*step,bw,bh,r.n,r.d,colors[r.pi%3],step>=26?`${r.n}/${r.d}`:null));
+      const improper=parts.some(p=>p.n>p.d);
+      ctx.fillStyle='#2c3e50';ctx.font='800 12px "Microsoft YaHei",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(improper?`整条表示 1，涂色超过 1 就接着画下一条（每小格 1/${parts[0].d}）`:`每小格是 1/${parts[0].d}，数一数涂色格`,w/2,h-14,w-20);
+    }
+  }else if(v.kind==='flow' || v.kind==='counters' || v.kind==='grid' || v.kind==='share'){
+    ctx.fillStyle='#2c3e50';ctx.font='800 14px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
+    const lines = q.hints.slice(0,3);
+    lines.forEach((s,i)=>{
+      rr(ctx,20,y+i*34,w-40,28,8,i===2?'#ffe4a3':'#eef6ff','#c9dff5',1.5);
+      ctx.fillStyle='#2c3e50';ctx.fillText(`${i+1}. ${s}`,w/2,y+i*34+14,w-60);
+    });
+  }else{
+    ctx.fillStyle='#2c3e50';ctx.font='800 14px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
+    q.hints.forEach((s,i)=>{
+      rr(ctx,20,y+i*32,w-40,26,8,'#eef6ff','#c9dff5',1.5);
+      ctx.fillStyle='#2c3e50';ctx.fillText(`${i+1}. ${s}`,w/2,y+i*32+13,w-60);
+    });
+  }
+}
+
+function drawHome(ctx,w,h,t){
+  drawBackdrop(ctx,w,h,t,{rainbow:true});
+  drawTree(ctx,w*.10,h*.81,1.15,'candy');
+  drawTree(ctx,w*.90,h*.83,1.05,'pine');
+  drawBoat(ctx,w*.5,h*.92,.80,t);
+  drawFox(ctx,w*.5-58,h*.88,.78,'cheer',t);
+}
+function drawComplete(ctx,w,h,t){
+  drawBackdrop(ctx,w,h,t,{rainbow:true});
+  drawTree(ctx,w*.14,h*.86,.9,'candy');
+  drawTree(ctx,w*.86,h*.86,.9,'pine');
+  drawBoat(ctx,w*.5,h*.84,.75,t);
+  for(let i=0;i<12;i++){
+    const x=(w*(i+.5)/12 + Math.sin(t+i)*8)%(w);
+    const y=30+((i*37 + t*22)%(h*.55));
+    drawStar(ctx,x,y,6+i%3*2,['#ffc93c','#ff7a59','#8b7bf0','#43c98e'][i%4],null);
+  }
+}
+
+/* ============================================================
+   7. 答题与输入逻辑
+   ============================================================ */
+function currentQ(){ return state.questions[state.qIndex]; }
+
+function renderInput(){
+  const box=$('answerBoxes'), inp=state.input;
+  $('answerModeLabel').textContent = inp.mode==='fraction' ? '分别填分子和分母' : '可用键盘输入';
+  document.querySelector('.key.dot').style.display = inp.mode==='fraction' ? 'none' : '';
+  if(inp.mode==='fraction'){
+    box.innerHTML = `
+      <div class="frac-wrap">
+        <div class="ans-box ${inp.focus==='num'?'active':''} ${inp.num?'':'placeholder'}" data-focus="num">${inp.num||'分子'}</div>
+        <div class="frac-line"></div>
+        <div class="ans-box ${inp.focus==='den'?'active':''} ${inp.den?'':'placeholder'}" data-focus="den">${inp.den||'分母'}</div>
+      </div>`;
+    box.querySelectorAll('.ans-box').forEach(el=>el.onclick=()=>{inp.focus=el.dataset.focus;sfx.click();renderInput();});
+  }else{
+    const unit = currentQ()?.unit ? `<span class="ans-unit">${esc(currentQ().unit)}</span>` : '';
+    box.innerHTML = `<div class="ans-box ${inp.raw?'':'placeholder'}">${inp.raw||'输入答案'}</div>${unit}`;
+  }
+}
+function pressKey(k){
+  if(state.locked) return;
+  const inp=state.input;
+  sfx.click();
+  if(k==='submit'){ submitAnswer(); return; }
+  if(k==='clear'){
+    if(inp.mode==='fraction'){inp.num='';inp.den='';inp.focus='num';}
+    else inp.raw='';
+    renderInput(); return;
+  }
+  if(k==='back'){
+    if(inp.mode==='fraction'){
+      if(inp.focus==='num') inp.num=inp.num.slice(0,-1); else inp.den=inp.den.slice(0,-1);
+    }else inp.raw=inp.raw.slice(0,-1);
+    renderInput(); return;
+  }
+  if(inp.mode==='fraction'){
+    const f=inp.focus, cur=f==='num'?inp.num:inp.den;
+    if(cur.length>=3) return;
+    if(f==='num') inp.num=cur+k; else inp.den=cur+k;
+    renderInput();
+  }else{
+    if(k==='.' && inp.raw.includes('.')) return;
+    if(inp.raw.length>=10) return;
+    if(k==='.' && inp.raw==='') inp.raw='0.';
+    else inp.raw+=k;
+    renderInput();
+  }
+}
+function checkAnswer(q,inp){
+  if(inp.mode==='fraction'){
+    if(!inp.num||!inp.den) return 'empty';
+    const n=parseInt(inp.num,10), d=parseInt(inp.den,10);
+    if(d===0) return 'zero';
+    const a=q.answer;
+    if(n*a.d===a.n*d){
+      if(q.requireSimplest && (n!==a.n||d!==a.d)) return 'unreduced';
+      return 'correct';
+    }
+    return 'wrong';
+  }
+  if(!inp.raw || inp.raw==='.') return 'empty';
+  const v=parseFloat(inp.raw);
+  if(isNaN(v)) return 'empty';
+  return Math.abs(v-q.answer.value)<1e-6 ? 'correct' : 'wrong';
+}
+function answerDisplay(q){
+  return q.answer.kind==='fraction' ? `${q.answer.n}/${q.answer.d}` : fmt(q.answer.value);
+}
+function recordMistake(q){
+  const idx=save.mistakes.findIndex(m=>m.id===q.id);
+  const item={id:q.id, prompt:q.prompt, answer:answerDisplay(q), answerObj:q.answer, inputMode:q.inputMode, unit:q.unit||'', solution:q.solution, chip:q.chip, level:state.levelIdx};
+  if(idx>=0) save.mistakes[idx]=item; else save.mistakes.unshift(item);
+  if(save.mistakes.length>60) save.mistakes.length=60;
+  persist();
+}
+function removeMistake(id){
+  const n=save.mistakes.length;
+  save.mistakes=save.mistakes.filter(m=>m.id!==id);
+  if(save.mistakes.length!==n) persist();
+}
+function setFeedback(kind,title,body,hints=[]){
+  const el=$('feedbackCard');
+  el.className='card feedback-card show '+kind;
+  $('fbTitle').textContent=title;
+  $('fbBody').textContent=body;
+  $('hintList').innerHTML=hints.map((h,i)=>`<li>💡 提示 ${i+1}：${esc(h)}</li>`).join('');
+}
+function submitAnswer(){
+  const q=currentQ();
+  const res=checkAnswer(q,state.input);
+  if(res==='empty'){ setFeedback('err','还没写答案呢','用下面的数字键盘，或者直接敲键盘输入吧～'); sfx.err(); return; }
+  if(res==='zero'){ setFeedback('err','分母不能是 0 哦','把分母改成比 0 大的数再试试～'); sfx.err(); return; }
+
+  if(res==='unreduced'){
+    const n=parseInt(state.input.num,10), d=parseInt(state.input.den,10), g=gcd(n,d);
+    sfx.err(); state.wrongTries++;
+    if(state.hintLevel<3) state.hintLevel++;
+    setFeedback('err','✏️ 还没约到最简哦',
+      `你填的 ${n}/${d} 大小是对的，但还不是最简分数：分子分母还能同时除以 ${g}。请继续约分后再提交～`,
+      q.hints.slice(0,state.hintLevel));
+    $('qStatusChip').textContent='继续约分';
+    $('qStatusChip').style.cssText='background:#fff2e6;color:#b85c22;border-color:#f0c69e';
+    $('btnSolution').style.display = state.wrongTries>=2 ? '' : 'none';
+    $('hintUsed').textContent=state.hintLevel;
+    updateHUD();
+    return;
+  }
+  if(res==='correct'){
+    sfx.ok(); state.locked=true;
+    state.levelCorrect++;
+    state.levelStars++;
+    state.combo++;
+    state.maxCombo=Math.max(state.maxCombo,state.combo);
+    save.bestCombo=Math.max(save.bestCombo,state.combo);
+    save.totalSolved++;
+    removeMistake(q.id);
+    persist();
+    const cheer = state.combo>=3 ? `🔥 连对 ${state.combo} 题，太厉害了！` : '答对啦，补给船前进一格！';
+    setFeedback('ok', '✅ 太棒了！' + (state.hintLevel===0 && state.wrongTries===0 ? ' +1 ⭐' : ' +1 ⭐'),
+      `${cheer} ${q.solution}`);
+    $('qStatusChip').textContent='答对了';
+    $('qStatusChip').style.cssText='background:#e5fbf1;color:#1f8f63;border-color:#a8e6cc';
+    $('btnSolution').style.display='none';
+    $('btnNext').style.display='';
+    $('btnNext').textContent = state.qIndex===state.questions.length-1 ? '查看关卡成果 →' : '下一题 →';
+    updateHUD();
+  }else{
+    sfx.err(); state.wrongTries++;
+    if(state.hintLevel<3) state.hintLevel++;
+    const hints=q.hints.slice(0,state.hintLevel);
+    setFeedback('err','🤔 差一点点，再试试～',
+      `${state.wrongTries===1?'没关系，仔细看看提示，你一定能算出来！':'别着急，跟着下面的步骤一步步来。'}${state.wrongTries>=2?' 如果还想看完整过程，可以点「看解析」。':''}`, hints);
+    $('qStatusChip').textContent='再想想';
+    $('qStatusChip').style.cssText='background:#fff2e6;color:#b85c22;border-color:#f0c69e';
+    $('btnSolution').style.display = state.wrongTries>=2 ? '' : 'none';
+    $('hintUsed').textContent=state.hintLevel;
+    updateHUD();
+  }
+}
+function useHint(){
+  const q=currentQ();
+  if(state.locked) return;
+  if(state.hintLevel>=3){ sfx.hint(); setFeedback('err','💡 提示已经全部给出啦','跟着这 3 条提示一步一步算，或者点「看解析」看完整过程。',q.hints); return; }
+  state.hintLevel++;
+  sfx.hint();
+  setFeedback('err','💡 给你一个小提示','先自己试一试，实在想不出再点下一条提示哦～',q.hints.slice(0,state.hintLevel));
+  if(state.hintLevel>=2) $('btnSolution').style.display='';
+  $('hintUsed').textContent=state.hintLevel;
+}
+function revealSolution(){
+  const q=currentQ();
+  if(state.locked) return;
+  state.locked=true; state.revealedSolution=true; state.combo=0;
+  recordMistake(q);
+  $('qStatusChip').textContent='看解析';
+  $('qStatusChip').style.cssText='background:#fff3d6;color:#9a6118;border-color:#f3d9b0';
+  setFeedback('err','📖 一起看看怎么算',`正确答案：${answerDisplay(q)}${q.unit?esc(q.unit):''}　｜　${q.solution}　（这道题已放进错题本，以后可以重练）`,q.hints);
+  $('btnSolution').style.display='none'; $('btnNext').style.display='';
+  $('btnNext').textContent = state.qIndex===state.questions.length-1 ? '查看关卡成果 →' : '下一题 →';
+  updateHUD();
+}
+function nextQuestion(){
+  if(state.qIndex < state.questions.length-1){
+    state.qIndex++;
+    loadQuestion();
+  }else{
+    finishLevel();
+  }
+}
+function loadQuestion(){
+  const q=currentQ();
+  state.input = q.inputMode==='fraction' ? {mode:'fraction',raw:'',num:'',den:'',focus:'num'} : {mode:'number',raw:'',num:'',den:'',focus:'num'};
+  state.hintLevel=0; state.wrongTries=0; state.revealedSolution=false; state.locked=false;
+  state.showDiagram=false;
+  $('diagramWrap').classList.remove('show');
+  $('feedbackCard').className='card feedback-card';
+  $('btnNext').style.display='none'; $('btnSolution').style.display='none';
+  $('qStatusChip').textContent='仔细读题';
+  $('qStatusChip').style.cssText='background:#f1f1f5;color:#6b7280;border-color:#dcdce6';
+  $('hintUsed').textContent='0';
+  $('qTypeChip').textContent=q.chip;
+  $('qNoChip').textContent = state.practiceMistakes ? `错题重练 第 ${state.qIndex+1} / ${state.questions.length} 题` : `第 ${state.qIndex+1} / ${state.questions.length} 题`;
+  $('qText').innerHTML = esc(q.prompt).replace(/\b(\d+\/\d+)\b/g,'<span class="math">$1</span>');
+  renderProgress(); renderInput(); updateHUD();
+  resizeCanvases();
+}
+function renderProgress(){
+  $('progressTrack').innerHTML = state.questions.map((_,i)=>{
+    const cls = i<state.qIndex?'done':(i===state.qIndex?'current':'');
+    return `<span class="prog-dot ${cls}">${i<state.qIndex?'✓':i+1}</span>`;
+  }).join('');
+}
+function updateHUD(){
+  $('playStarCount').textContent=state.levelStars;
+  if(state.combo>=2){$('comboPill').style.display='';$('comboNum').textContent=state.combo;}
+  else $('comboPill').style.display='none';
+}
+
+/* ============================================================
+   8. 流程控制
+   ============================================================ */
+function startLevel(idx){
+  state.levelIdx=idx; state.practiceMistakes=false;
+  state.questions=makeQuestions(idx,8);
+  state.qIndex=0; state.levelStars=0; state.levelCorrect=0; state.combo=0; state.maxCombo=0;
+  $('playLevelName').textContent=LEVELS[idx].name;
+  showScreen('play'); loadQuestion();
+}
+function startPractice(ids){
+  state.practiceMistakes=true; state.levelIdx=0;
+  const map=new Map(save.mistakes.map(m=>[m.id,m]));
+  state.questions=ids.map(id=>map.get(id)).filter(Boolean).map(m=>({
+    id:m.id, chip:m.chip, prompt:m.prompt,
+    answer:m.answerObj || (m.answer.includes('/')
+      ? (()=>{const [n,d]=m.answer.split('/').map(Number);return {kind:'fraction',n,d};})()
+      : {kind:'number',value:parseFloat(m.answer)}),
+    inputMode:m.inputMode || (m.answer.includes('/')?'fraction':'number'), unit:m.unit||'',
+    visual:{kind:'flow',steps:['读题','列式','计算'],op:'复习'},
+    hints:['先仔细读题，找出已知条件和要求的问题。','把解题过程写成算式，一步步计算。',`正确答案：${m.answer}`],
+    solution:m.solution, qNo:0
+  }));
+  state.qIndex=0; state.levelStars=0; state.levelCorrect=0; state.combo=0; state.maxCombo=0;
+  if(!state.questions.length){ showMistakes(); return; }
+  $('playLevelName').textContent='错题重练';
+  showScreen('play'); loadQuestion();
+}
+function finishLevel(){
+  if(state.practiceMistakes){
+    $('completeTitle').textContent='错题复习完成！';
+    $('completeSub').textContent='把不会的题弄懂，就是最大的进步！';
+    $('completeStars').innerHTML=starHTML(state.levelCorrect===state.questions.length?3:(state.levelCorrect>=state.questions.length/2?2:1));
+    $('completeStats').innerHTML=`<span class="stat">✅ 答对 ${state.levelCorrect} / ${state.questions.length}</span><span class="stat">🔥 最高连击 ${state.maxCombo}</span>`;
+    $('btnNextLevel').style.display='none';
+    state.lastLevelIdx=state.levelIdx;
+    sfx.win(); showScreen('complete'); return;
+  }
+  const n=state.questions.length;
+  const stars = state.levelCorrect>=n-1 ? 3 : (state.levelCorrect>=n-3 ? 2 : 1);
+  save.stars[state.levelIdx]=Math.max(save.stars[state.levelIdx],stars);
+  const unlockedNew = state.levelIdx>=save.unlocked && state.levelIdx<LEVELS.length-1;
+  if(unlockedNew) save.unlocked=state.levelIdx+1;
+  persist();
+  $('completeTitle').textContent = stars===3 ? '完美通关，小岛亮起彩虹！' : '太棒了，小岛又亮了一点！';
+  $('completeSub').textContent = unlockedNew ? `已解锁新小岛：${LEVELS[state.levelIdx+1].name}` : (state.levelIdx===LEVELS.length-1?'五座小岛全部点亮，你是数学小达人！':'再玩一次可以收集更多星星哦～');
+  $('completeStars').innerHTML=starHTML(stars);
+  $('completeStats').innerHTML=`<span class="stat">✅ 答对 ${state.levelCorrect} / ${n}</span><span class="stat">🔥 最高连击 ${state.maxCombo}</span><span class="stat">⭐ 总星星 ${totalStars()} / 15</span>`;
+  $('btnNextLevel').style.display = state.levelIdx<LEVELS.length-1 ? '' : 'none';
+  state.lastLevelIdx=state.levelIdx;
+  sfx.win(); showScreen('complete');
+}
+const ICONS = {
+  calc:'<svg viewBox="0 0 80 80" width="82" height="82"><rect x="14" y="6" width="52" height="68" rx="12" fill="#ff9f7e" stroke="#2c3e50" stroke-width="3"/><rect x="22" y="14" width="36" height="15" rx="4" fill="#fff6df" stroke="#2c3e50" stroke-width="2.5"/><circle cx="28" cy="43" r="5" fill="#fff" stroke="#2c3e50" stroke-width="2"/><circle cx="40" cy="43" r="5" fill="#fff" stroke="#2c3e50" stroke-width="2"/><circle cx="52" cy="43" r="5" fill="#ffc93c" stroke="#2c3e50" stroke-width="2"/><circle cx="28" cy="58" r="5" fill="#fff" stroke="#2c3e50" stroke-width="2"/><circle cx="40" cy="58" r="5" fill="#fff" stroke="#2c3e50" stroke-width="2"/><circle cx="52" cy="58" r="5" fill="#43c98e" stroke="#2c3e50" stroke-width="2"/></svg>',
+  pie:'<svg viewBox="0 0 80 80" width="82" height="82"><circle cx="40" cy="40" r="30" fill="#fff" stroke="#2c3e50" stroke-width="3"/><path d="M40 40 L40 10 A30 30 0 0 1 66 25 Z" fill="#8b7bf0" stroke="#2c3e50" stroke-width="2.5"/><path d="M40 40 L66 25 A30 30 0 0 1 40 70 Z" fill="#ffc93c" stroke="#2c3e50" stroke-width="2.5"/><path d="M40 40 L40 70 A30 30 0 0 1 14 25 Z" fill="#ff7a59" stroke="#2c3e50" stroke-width="2.5"/></svg>',
+  coin:'<svg viewBox="0 0 80 80" width="82" height="82"><circle cx="32" cy="46" r="22" fill="#ffc93c" stroke="#2c3e50" stroke-width="3"/><text x="32" y="55" font-size="24" font-weight="900" text-anchor="middle" fill="#8a5a10">¥</text><circle cx="54" cy="30" r="16" fill="#ffe07a" stroke="#2c3e50" stroke-width="3"/><text x="54" y="36" font-size="16" font-weight="900" text-anchor="middle" fill="#8a5a10">¥</text></svg>',
+  book:'<svg viewBox="0 0 80 80" width="82" height="82"><path d="M12 16 Q28 10 40 18 Q52 10 68 16 L68 62 Q52 56 40 64 Q28 56 12 62 Z" fill="#43c98e" stroke="#2c3e50" stroke-width="3"/><path d="M40 18 L40 64" stroke="#2c3e50" stroke-width="3"/><path d="M20 28 L33 28 M20 38 L33 38 M47 28 L60 28 M47 38 L60 38" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>',
+  rainbow:'<svg viewBox="0 0 80 80" width="82" height="82"><path d="M10 62 A30 30 0 0 1 70 62" fill="none" stroke="#ff7a59" stroke-width="7"/><path d="M17 62 A23 23 0 0 1 63 62" fill="none" stroke="#ffc93c" stroke-width="7"/><path d="M24 62 A16 16 0 0 1 56 62" fill="none" stroke="#43c98e" stroke-width="7"/><circle cx="12" cy="62" r="8" fill="#fff" stroke="#2c3e50" stroke-width="2"/><circle cx="68" cy="62" r="8" fill="#fff" stroke="#2c3e50" stroke-width="2"/></svg>'
+};
+function renderMap(){
+  $('mapStars').textContent=totalStars();
+  $('islandGrid').innerHTML=LEVELS.map((lv,i)=>{
+    const locked=i>save.unlocked;
+    return `<div class="island-card ${locked?'locked':''}">
+      <span class="tag">第 ${i+1} 关</span>
+      ${ICONS[lv.icon]}
+      <h3>${lv.name}</h3>
+      <div class="desc">${lv.desc}</div>
+      <div>${starHTML(save.stars[i])}</div>
+      <button class="btn small ${locked?'':'primary'}" data-level="${i}" ${locked?'disabled':''}>${locked?'🔒 未解锁':(save.stars[i]>0?'再挑战 →':'出发 →')}</button>
+      <div class="q-count">8 道题 · 答对越多星越亮</div>
+    </div>`;
+  }).join('');
+  $('islandGrid').querySelectorAll('button[data-level]').forEach(b=>b.onclick=()=>{sfx.click();startLevel(Number(b.dataset.level));});
+  $('mapTotalText').textContent = save.unlocked>=4 ? '🎉 五座小岛已全部解锁，继续收集 15 颗星吧！' : `已解锁 ${save.unlocked+1} / 5 座小岛 · 最高连击 ${save.bestCombo} · 累计答对 ${save.totalSolved} 题`;
+}
+function showMistakes(){
+  const list=$('mistakesList');
+  if(!save.mistakes.length){
+    list.innerHTML='<div class="card empty-state">暂无错题，继续保持！<br>答错或看解析的题目会自动收进这里 📕</div>';
+    $('btnPracticeMistakes').disabled=true;
+  }else{
+    list.innerHTML=save.mistakes.map((m,i)=>`<div class="card mistake-item">
+      <div class="m-q">${i+1}. ${esc(m.prompt)}</div>
+      <div class="m-a">✅ 正确答案：${esc(m.answer)}</div>
+      <div class="m-s">解析：${esc(m.solution)}</div>
+    </div>`).join('');
+    $('btnPracticeMistakes').disabled=false;
+  }
+  showScreen('mistakes');
+}
+function renderHome(){
+  $('homeStars').textContent=totalStars();
+  $('homeMistakeCount').textContent=save.mistakes.length?`(${save.mistakes.length})`:'';
+  $('btnStart').textContent = save.totalSolved>0 ? '🚀 继续冒险' : '🚀 开始冒险';
+  $('homeGreeting').innerHTML = totalStars()>=12 ? '哇！你已经点亮了好多小岛，<br>去把剩下的星星也收齐吧！' :
+    (save.totalSolved>0 ? '欢迎回来！<br>选一座小岛继续送彩虹能量吧～' : '嗨！我是小算狐。<br>每答对一题，补给船就前进一格，还能收集星星哦～');
+}
+function syncSound(){
+  const icon=save.settings.sound?'🔊':'🔇';
+  $('soundBtn').textContent=icon;$('soundBtn2').textContent=icon;
+}
+function openModal(){
+  $('modalBody').innerHTML = `
+    <p>驾驶「彩虹补给船」，依次点亮 5 座小岛：<b>运算岛 → 分数岛 → 小数岛 → 应用题岛 → 彩虹岛</b>。</p>
+    <ul>
+      <li>每关 8 道题，答对一题得 1 颗星、补给船前进一格；完成本关解锁下一关。</li>
+      <li>答错不会扣分，也没有倒计时：会自动给出 <b>3 级提示</b>，还能点「📐 图解」看思路。</li>
+      <li>连续答对会触发连击 🔥；看解析或答错的题会收进 <b>错题本</b>，答对后自动移出。</li>
+      <li>支持鼠标、触屏数字键盘，也支持电脑键盘（数字、小数点、退格、回车、H 提示）。</li>
+    </ul>
+    <div class="setting-row"><span>🔊 游戏音效</span><button class="btn small" id="toggleSound">${save.settings.sound?'开启':'关闭'}</button></div>
+    <div class="setting-row" style="border:none"><span>🗑️ 清空本机进度</span><button class="btn small clear" id="resetSave">重置</button></div>`;
+  $('toggleSound').onclick=()=>{save.settings.sound=!save.settings.sound;persist();syncSound();openModal();sfx.click();};
+  $('resetSave').onclick=()=>{
+    if(confirm('确定要清空所有星星、关卡和错题记录吗？')){
+      save=defaultSave();persist();syncSound();renderHome();renderMap();showMistakes();closeModal();
+    }
+  };
+  $('modal').classList.add('show');
+}
+function closeModal(){ $('modal').classList.remove('show'); }
+
+/* ============================================================
+   9. 事件绑定
+   ============================================================ */
+$('btnStart').onclick=()=>{sfx.click(); startLevel(Math.min(save.unlocked,LEVELS.length-1));};
+$('btnMap').onclick=()=>{sfx.click();renderMap();showScreen('map');};
+$('btnMistakes').onclick=()=>{sfx.click();showMistakes();};
+$('btnMistakes2').onclick=()=>{sfx.click();showMistakes();};
+$('btnHelp').onclick=()=>{sfx.click();openModal();};
+$('btnHelp2').onclick=()=>{sfx.click();openModal();};
+$('modalClose').onclick=closeModal;
+$('modal').onclick=e=>{if(e.target===$('modal'))closeModal();};
+$('mapBack').onclick=()=>{sfx.click();renderHome();showScreen('home');};
+$('mistakesBack').onclick=()=>{sfx.click();renderHome();showScreen('home');};
+$('playBack').onclick=()=>{sfx.click();renderMap();showScreen('map');};
+$('btnRestartLevel').onclick=()=>{sfx.click();startLevel(state.levelIdx);};
+$('btnHint').onclick=useHint;
+$('btnDiagram').onclick=()=>{sfx.click();state.showDiagram=!state.showDiagram;$('diagramWrap').classList.toggle('show',state.showDiagram);resizeCanvases();};
+$('btnSolution').onclick=revealSolution;
+$('btnNext').onclick=()=>{sfx.click();nextQuestion();};
+$('btnNextLevel').onclick=()=>{sfx.click();startLevel(Math.min(state.lastLevelIdx+1,LEVELS.length-1));};
+$('btnReplayLevel').onclick=()=>{sfx.click();startLevel(state.lastLevelIdx);};
+$('btnCompleteMap').onclick=()=>{sfx.click();renderMap();showScreen('map');};
+$('btnPracticeMistakes').onclick=()=>{sfx.click();startPractice(save.mistakes.map(m=>m.id));};
+$('soundBtn').onclick=$('soundBtn2').onclick=()=>{save.settings.sound=!save.settings.sound;persist();syncSound();sfx.click();};
+$('keypad').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)pressKey(b.dataset.k);});
+document.addEventListener('keydown',e=>{
+  if($('modal').classList.contains('show')){ if(e.key==='Escape')closeModal(); return; }
+  if(state.screen!=='play') return;
+  if(e.key>='0'&&e.key<='9'){pressKey(e.key);e.preventDefault();}
+  else if(e.key==='.'){pressKey('.');e.preventDefault();}
+  else if(e.key==='Backspace'){pressKey('back');e.preventDefault();}
+  else if(e.key==='Enter'){ if(state.locked)nextQuestion(); else pressKey('submit'); e.preventDefault(); }
+  else if(e.key==='h'||e.key==='H'){useHint();e.preventDefault();}
+  else if(e.key==='Escape'){renderMap();showScreen('map');}
+  else if((e.key==='ArrowUp'||e.key==='ArrowDown') && state.input.mode==='fraction'){
+    state.input.focus=state.input.focus==='num'?'den':'num';renderInput();e.preventDefault();
+  }
+});
+
+/* ============================================================
+   10. 动画循环 & 启动
+   ============================================================ */
+function frame(ms){
+  const t=ms/1000;
+  if(state.screen==='home'){const f=fitCanvas($('homeCanvas'));if(f)drawHome(f.ctx,f.w,f.h,t);}
+  else if(state.screen==='play'){
+    const f=fitCanvas($('sceneCanvas'));
+    if(f && currentQ()) drawProblemScene(f.ctx,f.w,f.h,currentQ(),t);
+    if(state.showDiagram){const d=fitCanvas($('diagramCanvas'));if(d && currentQ())drawDiagram(d.ctx,d.w,d.h,currentQ());}
+  }else if(state.screen==='complete'){
+    const f=fitCanvas($('completeCanvas'));if(f)drawComplete(f.ctx,f.w,f.h,t);
+    const a=fitCanvas($('completeArt'));if(a)drawComplete(a.ctx,a.w,a.h,t);
+  }
+  requestAnimationFrame(frame);
+}
+syncSound(); renderHome(); renderMap(); showMistakes(); showScreen('home'); requestAnimationFrame(frame);
+
+/* 只读调试接口，便于自动化浏览器测试 */
+window.__mathIsland = {
+  getState:()=>({screen:state.screen, levelIdx:state.levelIdx, qIndex:state.qIndex,
+    locked:state.locked, hintLevel:state.hintLevel, wrongTries:state.wrongTries,
+    levelCorrect:state.levelCorrect, levelStars:state.levelStars, combo:state.combo,
+    totalStars:totalStars(), unlocked:save.unlocked, mistakes:save.mistakes.length, questionCount:state.questions.length}),
+  getCurrentQuestion:()=>{const q=currentQ();return q?{prompt:q.prompt,inputMode:q.inputMode,answer:q.answer,unit:q.unit||'',chip:q.chip}:null;}
+};
+})();
+</script>
+</body>
+</html>
